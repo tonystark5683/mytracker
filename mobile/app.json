@@ -48,7 +48,8 @@
         {
           "appleSignIn": false
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
