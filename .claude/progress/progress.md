@@ -27,6 +27,12 @@ Updated: 2026-12-26
 - 2026-12-26: Owner created a MongoDB cluster (URL in root `.env`, gitignored) and a Clerk app `tracker-fit-band`. Installed the Clerk plugin; created `mobile/` with `clerk init`; set Clerk to email code + Google (D-021, D-022); built sign-in screen, route guards and placeholder home. Typecheck, lint and `clerk doctor` pass.
 - 2026-12-26: Expo now needs the same Expo account signed in on Expo Go and the PC (`npx expo login`). Fixed BUG-001 (missing expo-secure-store). Owner signed in successfully on the iPhone XR.
 
+## Cycle 1 so far (branch `feature/band-link-proof`)
+
+- Task 0 ✅ PC test: handshake, time, battery and **steps read from the real band** (110 steps, matches the band).
+- Task 1 ✅ Protocol core in TypeScript with 41 passing tests.
+- Next: tasks 2–4 (Swift Bluetooth module, native build config, GitHub Actions IPA build), then the iPhone test.
+
 ## Next
 
 1. Optional: finish the sign-in device checklist (stay signed in after restart, Google) in `features/auth.md`.

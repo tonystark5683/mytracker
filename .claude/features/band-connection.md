@@ -1,6 +1,6 @@
 # Feature: Band connection
 
-Status: Planned
+Status: Building (Cycle 1). Protocol core done and tested; PC-verified against the owner's band 2026-12-26
 Requirements: R-01, R-02, R-03, R-04
 Screens: [pairing](../screens/pairing.md), [today](../screens/today.md), [band](../screens/band.md)
 
@@ -20,10 +20,14 @@ Protocol details: [research/02](../research/02-fit3-ble-protocol.md).
 
 ## Files
 
-None yet. List every file here when it's created.
-
 | File | Role |
 |---|---|
+| `mobile/src/band/protocol/bytes.ts` | Byte helpers |
+| `mobile/src/band/protocol/sap.ts` | GATT UUIDs, SAP framing (CRC-16/ARC), reassembly, handshake |
+| `mobile/src/band/protocol/messages.ts` | Service ids, setup (WatchInfo, DeviceStatus, InitSettings/time, UserAgreement), battery |
+| `mobile/src/band/protocol/session.ts` | `BandSession`: the whole conversation as a pure state machine (notifications in → writes + events out) |
+| `mobile/src/band/protocol/__tests__/*` | Jest tests; `band-vectors.ts` holds real non-personal bytes the band accepted |
+| `tools/fit3-pc/fit3_pc_test.py` | PC test tool (Python + bleak) used to verify the protocol on the real band |
 
 ## Tests
 

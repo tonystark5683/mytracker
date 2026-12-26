@@ -28,3 +28,7 @@ captures/
 .DS_Store
 Thumbs.db
 *.log
+
+# Python virtual environments
+.venv/
+__pycache__/

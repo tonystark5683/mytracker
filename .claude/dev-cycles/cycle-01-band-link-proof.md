@@ -1,0 +1,106 @@
+# Cycle 01: Prove the iPhone can talk to the band
+
+Dates: planned from 2026-12-26
+Branch: `feature/band-link-proof`
+Status: **In progress** (approved 2026-12-26, D-024)
+
+## Goal
+
+Install our own MyTracker build on the iPhone XR and, from it, connect to the Galaxy Fit3, read its battery, set its time, and find out whether health data (steps first) can be read on iPhone.
+
+## Why this first
+
+Everything else depends on it, and health data over Bluetooth has never been shown working on an iPhone (research/02). If it fails, we learn that now, before building screens on top of it.
+
+## Done when
+
+- [ ] GitHub Actions builds an unsigned MyTracker IPA from `main` (or this branch) with no manual steps.
+- [ ] The owner installs it with Sideloadly; it opens, and Clerk sign-in still works in this build.
+- [ ] The app finds the band, connects, and completes the handshake.
+- [ ] Battery % on screen matches the band. Time on the band matches the iPhone after "Set time".
+- [ ] A steps request returns data and the number matches the band's own screen, **or** we have a protocol log proving why not, and the owner decides what to do next.
+- [ ] Protocol framing and messages have unit tests that pass on captured byte vectors.
+- [ ] Docs updated: feature `band-connection`, this file, progress, decisions, bug log.
+
+Out of scope (later cycles): real Today/Heart/Sleep screens, notifications, calls, settings, backend, background syncing.
+
+## Plan
+
+| # | Task | Who | Output | Check |
+|---|---|---|---|---|
+| 0 | **PC test (optional, recommended):** small Python script using `bleak` (this PC has Python 3.11) that connects to the band from Windows, does the handshake, reads battery and asks for steps | Claude writes, owner runs with the band nearby | `tools/fit3-pc/` | Prints battery and steps, or a clear error. Answers the health question before any iPhone build |
+| 1 | **Protocol core in TypeScript** (no React): SAP framing with CRC-16/ARC, fragment reassembly, handshake reply, setup (WatchInfo, time sync), battery, health request/ack for steps | Claude | `mobile/src/band/protocol/*` | Jest unit tests with the vectors from research/02 (`000dc5c1…60ea`, time sync `830139…0501`, battery `42 05 3a 06 00` = 58%) |
+| 2 | **Swift Bluetooth module** (local Expo module): scan for service `0x1A1A`, connect, subscribe to notify `797ae4e9…`, write to `63e30bad…`, report MTU and connection state, pass raw bytes to JavaScript | Claude | `mobile/modules/fit3-ble/` | Compiles in the GitHub build; works on device in task 5 |
+| 3 | **App config for a native build:** bundle ID, Bluetooth permission text, `bluetooth-central` background mode, `expo-dev-client`, Clerk config plugin if needed | Claude | `mobile/app.json`, `package.json` | `npx expo prebuild` runs clean in CI |
+| 4 | **GitHub Actions workflow** on a macOS runner (Xcode 26.4+): install, `expo prebuild`, `xcodebuild` with signing off, package `MyTracker.ipa`, upload as an artifact. Runs on demand | Claude | `.github/workflows/ios-unsigned.yml` | Green run; IPA attached |
+| 5 | **"Band lab" debug screen** (Midnight Pop, calm cards): Scan, Connect, handshake status, battery, Set time, Get steps, live protocol log with Copy | Claude | `mobile/src/app/(home)/band-lab.tsx` | Used on device by owner |
+| 6 | **Install and test on the iPhone** | Owner, with Claude's step-by-step guide | Results written in this file | Every "Done when" box ticked or explained |
+| 7 | **Wrap up:** `/code-review`, `/security-review`, docs, commit, push when the owner says | Claude | — | Review findings fixed or noted |
+
+Order: 0 and 1 first (no iPhone build needed), then 2–5, then 6.
+
+## Design decisions to confirm (see questions to owner)
+
+1. **Where the protocol lives.** Recommended: the Swift module only moves bytes; all protocol logic is TypeScript, tested on Windows with Jest. Alternative: everything in Swift like Fit3Bridge, which is better for background work but can't be tested on this PC. Background syncing can move pieces to Swift later if needed.
+2. **PC test first (task 0).** Recommended if this PC has Bluetooth. It answers the health-data question in an hour, before the build and sideloading work.
+3. **Bundle ID:** `com.tonystark5683.mytracker`.
+4. **Development build** (`expo-dev-client`): install once, then JavaScript changes load over Wi-Fi like Expo Go. Reinstall only when Swift code changes.
+
+## What the owner needs to do
+
+- **Before task 0:** say whether this PC has Bluetooth. Then, at test time: sync anything you want to keep to the old Android phone, **reset the band** (band Settings → General → Reset), keep it within a metre of the PC.
+- **Before task 6, one-time setup on the PC:** install Apple's **iTunes** and **iCloud** for Windows from apple.com (not the Microsoft Store), and **Sideloadly**. Have an Apple ID ready (a spare one is safer, because its password goes into Sideloadly).
+- **On the iPhone:** turn on **Settings → Privacy & Security → Developer Mode** when iOS offers it after the first install, then trust the developer in **Settings → General → VPN & Device Management**.
+- **Clerk:** the Clerk dashboard may need **Native applications → Native API** turned on for the installed app. Claude will check during task 3 and tell you if a click is needed.
+
+## Risks
+
+| Risk | Plan |
+|---|---|
+| Health data can't be read on iPhone | Task 0/5 log everything; stop and decide with owner before Cycle 3 |
+| Band won't pair or iOS shows no pairing prompt | Reset band again; check Fit3Bridge's steps; log and report |
+| GitHub build fails (Xcode, pods, Clerk native pieces) | Iterate on the workflow; at most ~5 attempts on one error, then ask |
+| Free Apple ID: app stops after 7 days, 3-app limit | Re-sign with Sideloadly (it can auto-refresh over Wi-Fi) |
+| `bluetooth-central` background mode refused by free signing | Not needed for this cycle (foreground only); test it anyway and note the result |
+| JavaScript is paused when the app is in the background | Fine for this cycle; revisit in the background-sync cycle |
+| Reset erases data on the band | Owner syncs to Android first if wanted |
+
+## Log
+
+- 2026-12-26: Plan written. Confirmed: Expo SDK 58 supports iOS 16.4+ and needs Xcode 26.4+; unsigned-IPA + Sideloadly pipeline is a known pattern; free Apple ID = 7 days, 3 apps. Unconfirmed: `bluetooth-central` with a free Personal Team (Fit3Bridge reports background reconnect working with a free team).
+
+## Test results
+
+### Task 0: PC test (Windows, Intel Bluetooth, bleak 3.1.0), 2026-12-26
+
+- Offline self-test: 11/11 pass (captured vectors for WatchInfo frame and time sync, battery, fragmentation at MTU 500 and 200, GM/wearable capability, REQUEST_DATA, pedometer parse, large-data chunks). It caught one bug in our port (single-frame attempt must fall back to fragments), fixed.
+- Run 1: band found ("Galaxy Fit3 (F7B1)", RSSI −50), connected, ATT MTU 512, then **"Insufficient Authentication"** on subscribe: the band requires bonding.
+- Run 2 (`--pair` from bleak): Windows pairing failed; band dropped the link.
+- Owner paired the band in Windows Settings → Bluetooth.
+- Run 3: **handshake ✅, firmware R390XXU0AZA3 ✅, time sync + setup complete ✅, battery 95% ✅, health capability exchange ✅ (health protocol 301), band sent SYNC_DATA ✅ (types 149, 134, 5; one 7,819-byte large payload in 9 chunks), our REQUEST_DATA accepted ✅.** No type-7 step records yet: band freshly reset (0 steps).
+- Log: `captures/fit3-pc-20261226-172619.log` (gitignored, personal data).
+- Owner confirmed on the band: battery 95% ✅, time correct ✅.
+- Run 4 (after walking 100+ steps): **step records received ✅**: type 7 interval records 17:28 → 46 steps, 17:29 → 64 steps = **110 steps**. Battery 94%. The band sent the same records twice: count each start minute once (fixed in the script summary; the app codec must do the same). Log: `captures/fit3-pc-20261226-172959.log`.
+- **Conclusion: health data (steps) can be read from the band without Samsung software.** Task 0 done.
+- Owner confirmed the band showed **110 steps**, matching the decoded records.
+
+### Task 1: protocol core in TypeScript, 2026-12-26
+
+- `mobile/src/band/protocol/` (bytes, sap, messages, health, session). Jest added (`jest-expo` preset, `npm test`); tsconfig lists `jest` types (TypeScript 6 no longer loads them automatically).
+- **41 tests pass**: published vectors (WatchInfo frame, time sync, battery), real bytes the owner's band accepted (GM and 759-byte wearable capability responses, REQUEST_DATA, acks), fragmentation at MTU 500/200/120, reassembly order, CRC check value, large-data chunks, step parsing and the resend-dedupe rule, and a full `BandSession` conversation with a fake band.
+- Real step logs are not committed (personal data); step tests use synthetic records in the real layout.
+- `npx tsc --noEmit` and `npx expo lint` pass.
+
+## Docs updated
+
+- [ ] Feature docs
+- [ ] Screen docs
+- [ ] progress.md
+- [ ] decisions.md
+- [ ] bug-log.md
+
+## Sources
+
+- [vexo: Expo SDK 58 upgrade guide](https://www.vexo.co/blogs/expo-sdk-58-upgrade-guide), [reactnative.help: Expo SDK 58](https://www.reactnative.help/expo-sdk-58)
+- [ipa-builder](https://github.com/adro0303/ipa-builder), [RepUno](https://github.com/iUnrealCoding/RepUno), [IPA Factory](https://github.com/Bobbykelvin11/ipa-factory)
+- [Apple: supported capabilities (iOS)](https://developer.apple.com/help/account/reference/supported-capabilities-ios/), [Apple forums: personal device installs](https://origin-devforums.apple.com/forums/thread/823137)

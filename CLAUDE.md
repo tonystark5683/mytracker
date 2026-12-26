@@ -35,6 +35,7 @@ Node 22.13 or newer is required (`node -v`; switch with `nvm use 22.24.0`). Run 
 npx expo start --lan       # dev server; open exp://<PC-IP>:8081 in Expo Go on the iPhone
 npx tsc --noEmit           # typecheck
 npx expo lint              # lint
+npm test                   # Jest unit tests (band protocol in src/band/protocol)
 npx expo install <pkg>     # add packages (never npm install directly)
 npx -y clerk@latest doctor # check the Clerk setup
 ```

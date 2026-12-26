@@ -2,7 +2,7 @@
 
 Researched 2026-12-26. Main source: GokulArumugam/Fit3Bridge `docs/PROTOCOL.md` (ported from yuriyurin/Fit3-App, tested on firmware **R390XXU0AZA3**). Health details from firuva/FitBridge `docs/PROTOCOL.md` and allanarthur `docs/PROTOCOLO.md`.
 
-**Status:** documented by others. **Not yet verified by us** on the owner's band.
+**Status:** documented by others; **verified by us from a Windows PC on 2026-12-26** for handshake, setup/time, battery and the health exchange (see dev-cycles/cycle-01 test results). Owner's band: firmware **R390XXU0AZA3**, health protocol 301.
 
 ## Transport
 
@@ -76,6 +76,13 @@ First byte = `format<<7 | type<<6 | messageId` (format 1 = variable, type 1 = re
 - No ANCS on the Fit3, so the band can't read iPhone notifications by itself. We forward them ourselves, only from triggers iOS gives us (Shortcuts automations for Messages and Mail).
 - Call detection (CallKit observer) only works while our app is running. Gokul keeps the app alive with silent audio. No caller name; can't reject or silence.
 - Background reconnect works (Gokul, verified). A force-quit app stops it.
+
+## Verified on the owner's band (2026-12-26, from a PC)
+
+- **Bonding is required**: subscribing to notify without pairing fails with "Insufficient Authentication". Pair first (Windows Settings worked; bleak's `pair()` failed). On iPhone, expect the system pairing prompt.
+- Right after the handshake the band sends unsolicited messages on Location, Calendar, Notifications, Media, Widgets, Apps and Health. No replies to those were needed for setup to complete.
+- The band starts the health exchange itself (GM capability `A2…`, wearable capability `A0…`, its own REQUEST_DATA `03 E0…`), then pushes SYNC_DATA. Observed data types 149, 134 and 5 after a reset; a 7,819-byte large payload arrived as 9 `3F` chunks.
+- Our REQUEST_DATA was accepted (`43 E0 <seq> 04 02 01 01`).
 
 ## Open questions to test
 

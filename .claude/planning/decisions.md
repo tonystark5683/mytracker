@@ -27,3 +27,7 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-021 | 2026-12-26 | Clerk dev instance: sign-in by email code or Google only; password and phone turned off (`clerk config patch`, previewed with dry run) | Owner: use whichever is free. The instance required a 15-character password and a phone number, which made sign-up fiddly | Owner (free options), Claude (settings) | Final |
 | D-022 | 2026-12-26 | Expo app created by `clerk init --starter --framework expo` in `mobile/`: Expo SDK 58, React Native 0.88, `@clerk/expo` 4.18. Needs Node 22.13+ (owner switched to Node 22.24 with nvm) | Owner chose to create the app now | Owner | Final |
 | D-023 | 2026-12-26 | Clerk CLI telemetry turned off on this PC (`clerk telemetry disable`) | Privacy; it sent app and workspace IDs | Claude | Final (reversible with `clerk telemetry enable`) |
+| D-024 | 2026-12-26 | Cycle 1 approved as planned (`dev-cycles/cycle-01-band-link-proof.md`) | Owner | Owner | Final |
+| D-025 | 2026-12-26 | Band protocol logic in TypeScript (tested with Jest on Windows); the Swift module only scans, connects and moves bytes | Faster to test and fix; background pieces may move to Swift later | Owner (Claude recommended) | Final |
+| D-026 | 2026-12-26 | Test the band from the PC first with a Python `bleak` script (`tools/fit3-pc/`) | Answers the health-data question before any iPhone build | Owner | Final |
+| D-027 | 2026-12-26 | iOS bundle ID `com.tonystark5683.mytracker` | Owner | Owner | Final |
