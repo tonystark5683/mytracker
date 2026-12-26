@@ -32,3 +32,6 @@ Thumbs.db
 # Python virtual environments
 .venv/
 __pycache__/
+
+# Crash dumps from Git Bash tools
+*.stackdump
