@@ -1,7 +1,7 @@
 # Screen: Today
 
-Status: Design approved (Midnight Pop, 2026-12-26)
-Route: to be decided in Cycle 1
+Status: Built 2026-12-26 (Cycle 2 task 4), waiting for the iPhone check
+Route: `mobile/src/app/(home)/(tabs)/index.tsx` → `/` (first tab, "Today")
 Features: [band-connection](../features/band-connection.md), [health-data](../features/health-data.md), [data-sync](../features/data-sync.md)
 Design: `design/e-midnight-pop.html`, screen 2
 
@@ -27,9 +27,24 @@ Pull down to sync; tap a card to open its detail screen.
 - Touch targets at least 44 pt.
 - Charts say values in labels and tooltips, never by colour alone.
 
+## Built (Cycle 2)
+
+- Header: greeting + date, band battery chip (when known), gear button (44 pt) → Settings (D-045).
+- Status line: connected + synced N min ago / connecting / not connected (pull to retry) / no band yet.
+- Pop hero: three rings drawn with react-native-svg + Reanimated (steps / 10,000, active minutes / 30, sleep / 8 h; D-044) and their values; distance next to steps.
+- Four punch tiles: Heart (latest bpm, today's range), Blood oxygen, Stress (/100), Calories (inverted, from steps). "—" + "No reading yet" when the band hasn't sent one.
+- Pull to refresh = `band.sync()` (new data request, or reconnect). The app also reconnects to the remembered band on open (D-046).
+- Not yet: count-up numbers, the streak sticker (needs history), tapping a tile to open a detail screen (detail screens come later).
+
 ## Files
 
-None yet.
+| File | Role |
+|---|---|
+| `mobile/src/app/(home)/(tabs)/index.tsx` | The screen |
+| `mobile/src/components/ui/rings.tsx` | Animated activity rings |
+| `mobile/src/components/ui/punch-tile.tsx` | Punch tile (and inverted variant) |
+| `mobile/src/health/store.ts` | `todaySummary` (incl. active minutes) |
+| `mobile/src/health/goals.ts` | Daily goals |
 
 ## History
 
@@ -37,3 +52,4 @@ None yet.
 |---|---|
 | 2026-12-26 | Designed in the HTML preview |
 | 2026-12-26 | Approved in Midnight Pop style |
+| 2026-12-26 | Built with real data from the phone's store (Cycle 2) |

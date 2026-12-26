@@ -1,5 +1,5 @@
 import { SleepStage } from '../../band/protocol/sleep';
-import { migrate, saveRecords, todaySummary, type HealthRecords } from '../store';
+import { getSetting, migrate, saveRecords, setSetting, todaySummary, type HealthRecords } from '../store';
 import { nodeDb } from './node-db';
 
 const day = Date.UTC(2026, 11, 26);
@@ -18,7 +18,7 @@ describe('health store (expo-sqlite)', () => {
   it('creates the tables once (migration is idempotent)', async () => {
     const db = await freshDb();
     await migrate(db);
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 1 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 2 });
   });
 
   it('sums today\'s steps, distance and calories; a resent minute replaces, never doubles', async () => {
@@ -58,12 +58,41 @@ describe('health store (expo-sqlite)', () => {
 
   it('empty day: zeros for activity, null for the rest', async () => {
     const t = await todaySummary(await freshDb(), day, day + 24 * H);
-    expect(t).toEqual({ steps: 0, meters: 0, kcal: 0, heartRate: null, stress: null, spo2: null, sleep: null, lastRecordMs: null });
+    expect(t).toEqual({ steps: 0, meters: 0, kcal: 0, activeMinutes: 0, heartRate: null, stress: null, spo2: null, sleep: null, lastRecordMs: null });
   });
 
   it('drops impossible sleep (ends in the future)', async () => {
     const db = await freshDb();
     await saveRecords(db, { ...empty, sleepEpisodes: [{ id: 'x', startMs: day, endMs: day + 30 * H, score: null }] }, day + 12 * H);
     expect((await todaySummary(db, day, day + 48 * H)).sleep).toBeNull();
+  });
+});
+
+describe('health store: active minutes and settings', () => {
+  it('active minutes = minutes in which the band counted steps', async () => {
+    const db = await freshDb();
+    await saveRecords(db, { ...empty, steps: [step(day + 9 * H, 46), step(day + 9 * H + 60_000, 0), step(day + 9 * H + 120_000, 12)] }, day + 12 * H);
+    expect((await todaySummary(db, day, day + 24 * H)).activeMinutes).toBe(2);
+  });
+
+  it('stores and reads settings; null when missing', async () => {
+    const db = await freshDb();
+    expect(await getSetting(db, 'band.id')).toBeNull();
+    await setSetting(db, 'band.id', 'ABC');
+    await setSetting(db, 'band.id', 'DEF');
+    expect(await getSetting(db, 'band.id')).toBe('DEF');
+    await setSetting(db, 'band.id', null);
+    expect(await getSetting(db, 'band.id')).toBeNull();
+  });
+
+  it('upgrades a version-1 database without losing data', async () => {
+    const db = nodeDb();
+    await db.execAsync(`CREATE TABLE steps (start_ms INTEGER PRIMARY KEY, steps INTEGER NOT NULL, walk INTEGER NOT NULL, run INTEGER NOT NULL,
+      meters REAL NOT NULL, kcal REAL NOT NULL, duration_ms INTEGER NOT NULL); PRAGMA user_version = 1;`);
+    await db.runAsync('INSERT INTO steps VALUES (?, ?, ?, ?, ?, ?, ?)', day + H, 50, 50, 0, 35, 2, 60_000);
+    await migrate(db);
+    expect(await db.getFirstAsync<{ n: number }>('SELECT steps AS n FROM steps')).toEqual({ n: 50 });
+    await setSetting(db, 'k', 'v');
+    expect(await getSetting(db, 'k')).toBe('v');
   });
 });

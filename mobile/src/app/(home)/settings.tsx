@@ -1,0 +1,186 @@
+import { useClerk, useUser } from '@clerk/expo';
+import Constants from 'expo-constants';
+import { router, Stack } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { useBand } from '@/band/band-link';
+import { CalmCard } from '@/components/ui/calm-card';
+import { GOALS } from '@/health/goals';
+import { getSetting, setSetting } from '@/health/store';
+import { Font, useMidnightPop } from '@/theme/midnight-pop';
+
+/** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
+export default function SettingsScreen() {
+  const t = useMidnightPop();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const band = useBand();
+  const { remembered, connection } = band.state;
+
+  const onSignOut = () =>
+    Alert.alert('Sign out?', 'Your health data stays on this phone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          router.replace('/sign-in');
+        },
+      },
+    ]);
+
+  const onForget = () =>
+    Alert.alert('Forget this band?', 'MyTracker stops reconnecting to it. Saved data stays. You can connect again from the Band tab.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Forget', style: 'destructive', onPress: () => band.forgetBand() },
+    ]);
+
+  return (
+    <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Stack.Screen
+        options={{
+          headerStyle: { backgroundColor: t.app },
+          headerTintColor: t.text,
+          headerShadowVisible: false,
+          headerTitleStyle: { fontFamily: Font.extrabold },
+        }}
+      />
+      <CalmCard title="Account">
+        <Row label="Signed in as" value={user?.primaryEmailAddress?.emailAddress ?? '—'} />
+        <Button label="Sign out" onPress={onSignOut} danger />
+      </CalmCard>
+
+      <CalmCard title="Daily goals">
+        <Row label="Steps" value={GOALS.steps.toLocaleString('en-US')} />
+        <Row label="Active minutes" value={String(GOALS.activeMinutes)} />
+        <Row label="Sleep" value={`${GOALS.sleepMinutes / 60} h`} />
+        <Text style={[styles.note, { color: t.mute }]}>Editing goals comes in a later update.</Text>
+      </CalmCard>
+
+      <CalmCard title="My band">
+        <Row label="Band" value={remembered?.name ?? 'None yet'} />
+        <Row label="Status" value={statusText(connection)} />
+        {remembered ? (
+          <>
+            {connection !== 'ready' ? <Button label="Reconnect" onPress={band.sync} /> : null}
+            <Button label="Forget this band" onPress={onForget} danger />
+          </>
+        ) : (
+          <Text style={[styles.note, { color: t.mute }]}>Connect your band once in the Band tab; MyTracker then reconnects by itself.</Text>
+        )}
+      </CalmCard>
+
+      <CalmCard title="Personal health info">
+        <Text style={[styles.note, { color: t.mute }]}>Stored only on this phone. Used later for more accurate distance and calories.</Text>
+        <NumberField settingKey="profile.heightCm" label="Height" unit="cm" min={100} max={250} />
+        <NumberField settingKey="profile.weightKg" label="Weight" unit="kg" min={25} max={300} decimals />
+        <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
+      </CalmCard>
+
+      <CalmCard title="About">
+        <Row label="Version" value={Constants.expoConfig?.version ?? '—'} />
+        <Text style={[styles.note, { color: t.mute }]}>
+          Your health data is stored only on this phone. MyTracker isn&apos;t made by Samsung. The band protocol builds on the
+          open-source projects Fit3-App and Fit3Bridge (GPL-3.0).
+        </Text>
+      </CalmCard>
+    </ScrollView>
+  );
+}
+
+function statusText(c: string): string {
+  return c === 'ready' ? 'Connected' : c === 'connecting' || c === 'connected' ? 'Connecting…' : 'Not connected';
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  const t = useMidnightPop();
+  return (
+    <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={[styles.rowLabel, { color: t.text }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: t.mute }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function Button({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+  const t = useMidnightPop();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.7 : 1 }]}>
+      <Text style={[styles.buttonText, { color: danger ? t.danger : t.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A number saved to the phone's settings table when you leave the field. Out-of-range values aren't saved. */
+function NumberField({ settingKey, label, unit, min, max, decimals }: { settingKey: string; label: string; unit: string; min: number; max: number; decimals?: boolean }) {
+  const t = useMidnightPop();
+  const db = useSQLiteContext();
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getSetting(db, settingKey)
+      .then((v) => setText(v ?? ''))
+      .catch(() => {});
+  }, [db, settingKey]);
+
+  const save = () => {
+    const trimmed = text.trim().replace(',', '.');
+    if (trimmed === '') {
+      setError(null);
+      setSetting(db, settingKey, null).catch(() => {});
+      return;
+    }
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n < min || n > max || (!decimals && !Number.isInteger(n))) {
+      setError(`Enter ${decimals ? 'a number' : 'a whole number'} from ${min} to ${max}`);
+      return;
+    }
+    setError(null);
+    setSetting(db, settingKey, String(n)).catch(() => setError("Couldn't save"));
+  };
+
+  return (
+    <View>
+      <View style={styles.row}>
+        <Text style={[styles.rowLabel, { color: t.text }]}>{label}</Text>
+        <View style={styles.inputWrap}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            onEndEditing={save}
+            keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
+            placeholder="—"
+            placeholderTextColor={t.mute}
+            accessibilityLabel={`${label}${unit ? ` in ${unit}` : ''}`}
+            style={[styles.input, { color: t.text, backgroundColor: t.card2 }]}
+          />
+          {unit ? <Text style={[styles.unit, { color: t.mute }]}>{unit}</Text> : null}
+        </View>
+      </View>
+      {error ? <Text style={[styles.error, { color: t.danger }]}>{error}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 20, gap: 16, paddingBottom: 60 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 },
+  rowLabel: { fontFamily: Font.semibold, fontSize: 16 },
+  rowValue: { fontFamily: Font.medium, fontSize: 15, flexShrink: 1, textAlign: 'right' },
+  note: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18 },
+  button: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: Font.bold, fontSize: 16 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { minWidth: 88, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, fontFamily: Font.semibold, fontSize: 16, textAlign: 'right' },
+  unit: { fontFamily: Font.medium, fontSize: 14, width: 24 },
+  error: { fontFamily: Font.medium, fontSize: 13, marginTop: 4, textAlign: 'right' },
+});

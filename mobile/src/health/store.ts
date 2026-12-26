@@ -32,13 +32,14 @@ export type HealthRecords = {
 };
 
 export const DB_NAME = 'health.db';
-const VERSION = 1;
+const VERSION = 2;
 
 /** Create or upgrade the tables (pass as SQLiteProvider's onInit). */
 export async function migrate(db: HealthDb): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-  if ((row?.user_version ?? 0) >= VERSION) return;
-  await db.execAsync(`
+  const version = row?.user_version ?? 0;
+  if (version >= VERSION) return;
+  if (version < 1) await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS steps (
       start_ms INTEGER PRIMARY KEY, steps INTEGER NOT NULL, walk INTEGER NOT NULL, run INTEGER NOT NULL,
@@ -52,8 +53,22 @@ export async function migrate(db: HealthDb): Promise<void> {
     CREATE TABLE IF NOT EXISTS sleep_stages (
       sleep_id TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, kind INTEGER NOT NULL,
       PRIMARY KEY (sleep_id, start_ms, end_ms));
+  `);
+  // v2: small key/value settings (remembered band, personal info, goals).
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     PRAGMA user_version = ${VERSION};
   `);
+}
+
+export async function getSetting(db: HealthDb, key: string): Promise<string | null> {
+  return (await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key))?.value ?? null;
+}
+
+/** Store a setting; null removes it. */
+export async function setSetting(db: HealthDb, key: string, value: string | null): Promise<void> {
+  if (value === null) await db.runAsync('DELETE FROM settings WHERE key = ?', key);
+  else await db.runAsync('INSERT OR REPLACE INTO settings VALUES (?, ?)', key, value);
 }
 
 /** Save one batch from the band in a single transaction. Resolve before acking the band. */
@@ -88,6 +103,8 @@ export type TodaySummary = {
   steps: number;
   meters: number;
   kcal: number;
+  /** Minutes in which the band counted steps (the "Active min" ring). */
+  activeMinutes: number;
   heartRate: (Reading & { min: number; max: number }) | null;
   stress: Reading | null;
   spo2: Reading | null;
@@ -98,8 +115,10 @@ export type TodaySummary = {
 
 /** Everything the Today screen shows, for the day [dayStartMs, dayEndMs). */
 export async function todaySummary(db: HealthDb, dayStartMs: number, dayEndMs: number): Promise<TodaySummary> {
-  const act = await db.getFirstAsync<{ steps: number | null; meters: number | null; kcal: number | null }>(
-    'SELECT SUM(steps) AS steps, SUM(meters) AS meters, SUM(kcal) AS kcal FROM steps WHERE start_ms >= ? AND start_ms < ?',
+  const act = await db.getFirstAsync<{ steps: number | null; meters: number | null; kcal: number | null; active: number | null }>(
+    `SELECT SUM(steps) AS steps, SUM(meters) AS meters, SUM(kcal) AS kcal,
+       SUM(CASE WHEN steps > 0 THEN 1 ELSE 0 END) AS active
+     FROM steps WHERE start_ms >= ? AND start_ms < ?`,
     dayStartMs, dayEndMs,
   );
   const latest = (type: number) =>
@@ -141,6 +160,7 @@ export async function todaySummary(db: HealthDb, dayStartMs: number, dayEndMs: n
     steps: act?.steps ?? 0,
     meters: act?.meters ?? 0,
     kcal: act?.kcal ?? 0,
+    activeMinutes: act?.active ?? 0,
     heartRate: hr && hrRange ? { ...reading(hr)!, min: hrRange.lo, max: hrRange.hi } : null,
     stress: reading(await latest(19)),
     spo2: reading(await latest(112)),

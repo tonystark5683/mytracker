@@ -1,9 +1,8 @@
 import { useAuth } from '@clerk/expo';
-import { Redirect } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import type { ReactNode } from 'react';
 
-import AppTabs from '@/components/app-tabs';
 import { BandProvider } from '@/band/band-link';
 import { DB_NAME, migrate } from '@/health/store';
 
@@ -18,7 +17,10 @@ export default function HomeLayout() {
   return (
     <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
       <BandWithStore>
-        <AppTabs />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Today' }} />
+        </Stack>
       </BandWithStore>
     </SQLiteProvider>
   );

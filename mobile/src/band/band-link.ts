@@ -4,15 +4,19 @@
  * Feature doc: .claude/features/band-connection.md
  */
 import { createContext, createElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import Fit3Ble, { type BluetoothState, type ConnectionEvent, type Fit3Device } from '../../modules/fit3-ble';
 import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { type BandEvent, BandSession, type Output, type SetupStage } from './protocol/session';
-import { type HealthDb, saveRecords } from '../health/store';
+import { getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
 export type LogLine = { at: number; text: string };
+
+/** The band the app reconnects to by itself (D-046). Its id is the iPhone's id for the band, kept on the phone. */
+export type RememberedBand = { id: string; name: string };
 
 export type BandLinkState = {
   /** False in Expo Go and on web: the native module isn't there. */
@@ -30,6 +34,7 @@ export type BandLinkState = {
   lastSyncAt: number | null;
   /** Goes up each time health records are saved: screens reload from the store. */
   savedVersion: number;
+  remembered: RememberedBand | null;
   log: LogLine[];
 };
 
@@ -49,6 +54,7 @@ const initial = (available: boolean): BandLinkState => ({
   stepsToday: null,
   lastSyncAt: null,
   savedVersion: 0,
+  remembered: null,
   log: [],
 });
 
@@ -73,6 +79,8 @@ export function useBandLink(db: HealthDb | null = null) {
   const [state, setState] = useState<BandLinkState>(() => initial(Fit3Ble !== null));
   const session = useRef<BandSession | null>(null);
   const writeChain = useRef<Promise<void>>(Promise.resolve());
+  /** The band we asked to connect to: remembered once it's ready. */
+  const target = useRef<RememberedBand | null>(null);
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -181,6 +189,12 @@ export function useBandLink(db: HealthDb | null = null) {
           writeChain.current = Promise.resolve();
           patch({ connection: 'ready', message: null, setup: 'waiting-handshake', scanning: false });
           addLog(`ready (max write ${c.maxWriteWithResponse} B)`);
+          const band = target.current;
+          if (band && db) {
+            Promise.all([setSetting(db, 'band.id', band.id), setSetting(db, 'band.name', band.name)])
+              .then(() => patch({ remembered: band }))
+              .catch((err: unknown) => addLog(`couldn't remember the band: ${String(err)}`));
+          }
         } else if (c.state === 'disconnected' || c.state === 'failed') {
           session.current = null;
           patch({ connection: c.state, message, setup: null, healthReady: false });
@@ -205,6 +219,36 @@ export function useBandLink(db: HealthDb | null = null) {
     return () => subs.forEach((sub) => sub.remove());
   }, [addLog, apply, patch, db]);
 
+  // Load the remembered band once.
+  useEffect(() => {
+    if (!db) return;
+    Promise.all([getSetting(db, 'band.id'), getSetting(db, 'band.name')])
+      .then(([id, name]) => id && patch({ remembered: { id, name: name ?? 'Galaxy Fit3' } }))
+      .catch(() => {});
+  }, [db, patch]);
+
+  const connectTo = useCallback(
+    (band: RememberedBand) => {
+      target.current = band;
+      Fit3Ble?.connect(band.id).catch((e) => addLog(`connect failed: ${String(e)}`));
+    },
+    [addLog],
+  );
+
+  // Reconnect by itself when Bluetooth is on, and again whenever the app comes back to the screen.
+  // iOS keeps a connect request waiting until the band is in range, so one request is enough.
+  const { remembered, bluetooth, connection } = state;
+  const idle = connection === 'idle' || connection === 'disconnected' || connection === 'failed';
+  useEffect(() => {
+    if (!remembered || bluetooth !== 'poweredOn' || !idle) return;
+    connectTo(remembered);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') connectTo(remembered);
+    });
+    return () => sub.remove();
+    // Re-run only when the band, Bluetooth power or idle-ness changes, not on every log line.
+  }, [remembered, bluetooth, idle]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;
     if (!s) return addLog('not connected');
@@ -221,7 +265,19 @@ export function useBandLink(db: HealthDb | null = null) {
       patch({ scanning: false });
       Fit3Ble?.stopScan().catch(() => {});
     },
-    connect: (id: string) => Fit3Ble?.connect(id).catch((e) => addLog(`connect failed: ${String(e)}`)),
+    connect: (id: string) => connectTo({ id, name: state.devices.find((d) => d.id === id)?.name ?? 'Galaxy Fit3' }),
+    /** Today's pull-to-refresh: ask for new data, or reconnect first. */
+    sync: () => {
+      if (session.current && state.healthReady) apply(session.current.requestHealthData());
+      else if (state.remembered && idle) connectTo(state.remembered);
+    },
+    /** Stop reconnecting to this band (Settings). */
+    forgetBand: async () => {
+      target.current = null;
+      if (db) await Promise.all([setSetting(db, 'band.id', null), setSetting(db, 'band.name', null)]);
+      patch({ remembered: null });
+      await Fit3Ble?.disconnect().catch(() => {});
+    },
     disconnect: () => Fit3Ble?.disconnect().catch(() => {}),
     syncTime: () => run((s) => s.syncTime()),
     readBattery: () => run((s) => s.requestBattery()),
