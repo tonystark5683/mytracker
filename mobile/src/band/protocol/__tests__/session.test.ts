@@ -277,3 +277,14 @@ describe('BandSession: call alerts setting (BUG-007)', () => {
     expect(band.read(s.setCallAlerts(true))).toEqual(['call:0801']);
   });
 });
+
+describe('BandSession: notification text stays out of the log', () => {
+  it('logs only the header and length of a notification frame', () => {
+    const { band, s } = readySession();
+    feed(s, band.frames(Service.notifications, Uint8Array.of(0x4d, 0x02, 0x05, 0x01)));
+    const out = s.sendNotification({ appId: 22, title: 'Secret', body: 'Hello there', appName: 'Messages', packageName: 'p' });
+    const logs = events(out, 'log') as Extract<BandEvent, { type: 'log' }>[];
+    expect(logs[0].hex).toMatch(/^800a…\(\d+ B, text hidden\)$/);
+    expect(logs[0].hex).not.toContain(Buffer.from('Secret').toString('hex'));
+  });
+});

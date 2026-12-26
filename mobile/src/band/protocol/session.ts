@@ -401,7 +401,10 @@ export class BandSession {
   }
 
   private send(out: Output, service: number, message: Bytes): void {
-    out.events.push({ type: 'log', direction: 'tx', service: serviceName(service), hex: hex(message) });
+    // Privacy: notification frames carry message text; the log (which can be shared) shows only
+    // the header and the length (security review, Cycle 5).
+    const shown = service === Service.notifications && message.length > 4 ? `${hex(message.subarray(0, 2))}…(${message.length} B, text hidden)` : hex(message);
+    out.events.push({ type: 'log', direction: 'tx', service: serviceName(service), hex: shown });
     out.writes.push(...encodeMessage(service, message, this.mtu));
   }
 }
