@@ -43,3 +43,8 @@ Know, with numbers, how much battery MyTracker uses in daily life, cut what's wa
 ## Log
 
 - 2026-12-27: Researched media messages and background behaviour (Fit3-App `Fit3MediaCodec.kt`, Fit3Bridge STATUS.md). Plan drafted.
+- 2026-12-27: Owner answers: D-055 Release build, D-056 answer screen-state messages, D-057 stay connected, D-058 skip battery measuring for now; D-059 Clerk publishable key copied into a GitHub secret with `gh secret set` (never printed).
+- 2026-12-27: Task 2 done: `mediaChangedState`/`mediaChangedReply` in messages.ts, session answers service 9 `01 01 <s>` with `57 01 01 <s>`; tests.
+- 2026-12-27: Task 1 done: store v4 `bg_activity` (per-hour messages, wake-ups, connected ms), band link counts in memory while backgrounded and writes on return/hour change; Settings card "Background activity (24 h)". 83 tests.
+- 2026-12-27: Task 3: `.github/workflows/ios-release.yml` (Release, JS bundled, checks `main.jsbundle` is inside the app and the Clerk secret is set; manual or on change of the workflow file). Checked: `expo-dev-launcher` is `debugOnly`, so the Release app opens straight into MyTracker.
+
