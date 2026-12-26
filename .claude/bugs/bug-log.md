@@ -20,6 +20,42 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-004: Code review of Cycle 1 (6 findings)
+- Found: 2026-12-26, cycle 1 task 7, `/code-review` (medium) on `main...feature/band-link-proof`; all six checked against the code
+- Status: Fixed in code (2026-12-26); Swift parts wait for the GitHub build and an iPhone re-test
+- Feature: [band-connection](../features/band-connection.md)
+- Findings and fixes:
+  1. One failed write (`write-error`) was stored as the connection state, so the Band lab hid every connected control. Fix: `band-link.ts` only shows the message.
+  2. Bluetooth turned off while connected: iOS drops the link without `didDisconnectPeripheral`, so the app kept saying connected. Fix: `centralManagerDidUpdateState` resets and emits `disconnected` ("Bluetooth is poweredOff").
+  3. Tapping a second band while the first was connecting left the first connection running, and its callbacks could overwrite the new one's characteristics. Fix: cancel the old peripheral in `connect`; every delegate callback checks `isCurrent(peripheral)`.
+  4. CI: `|| true` hid xcodebuild's exit code and `test -d MyTracker.app` passes even when compilation fails. Fix: check the exit code, `BUILD SUCCEEDED`, and the app binary.
+  5. "Get steps" before the health capability exchange sent REQUEST_DATA too early, and a lost probe was never resent. Fix: `requestHealthData` sends data requests only after `health-ready`; otherwise re-sends the probe with an "not ready yet" message.
+  6. Frames longer than iOS's write limit weren't noticed (low risk: band MTU 500, iOS limit 512). Fix: `pump()` reports it as a write-error message.
+- Guarded by: `session.test.ts` "Get steps before the health channel is ready" (5); CI step (4); iPhone re-test checklist in the Cycle 1 file (1–3, 6).
+
+### BUG-003: Dev launcher "SSL error" with a manually typed server URL
+- Found: 2026-12-26, cycle 1 task 6, owner's first dev-build launch
+- Status: Fixed (2026-12-26), not a code bug
+- Feature: [band-connection](../features/band-connection.md) (setup)
+- Steps to reproduce: dev launcher → Enter URL manually → `192.168.1.4:8081` without `http://`.
+- Expected: app loads.
+- Actual: "an SSL error has occurred and a secure connection to the server cannot be made"; no request reached Metro.
+- Cause: without a scheme the launcher tried `https`; Metro only serves plain `http`. ATS is fine (`NSAllowsLocalNetworking: true` in the IPA).
+- Fix: type the full `http://<PC-IP>:8081`. Added to the install guide.
+- Guarded by: install guide step 6.
+
+### BUG-002: Band connection fails: "Peer removed pairing information"
+- Found: 2026-12-26, cycle 1 task 6, owner's first Band lab test
+- Status: Fixed (2026-12-26), not a code bug
+- Feature: [band-connection](../features/band-connection.md)
+- Steps to reproduce: the iPhone still holds an old pairing with the band; reset the band; connect from the Band tab.
+- Expected: pairing popup, then connected.
+- Actual: protocol log `connection: failed (Peer removed pairing information)` about 0.3 s after `connecting`.
+- Cause: the band's reset erased its pairing keys, but iOS kept its own copy, so the encrypted link is refused.
+- Fix: iPhone Settings → Bluetooth → Galaxy Fit3 → ⓘ → Forget This Device, then scan again; the pairing popup appears and the band connects. Added to the install guide.
+- Later: the Band lab could show this hint when it sees this exact message.
+- Guarded by: install guide troubleshooting.
+
 ### BUG-001: App fails to load in Expo Go: "Unable to resolve expo-secure-store"
 - Found: 2026-12-26, cycle 0, owner's first test on iPhone XR
 - Status: Fixed (2026-12-26)

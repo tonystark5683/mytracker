@@ -110,6 +110,10 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       }
       self.wantScan = false
       m.stopScan()
+      // Drop any earlier band first; its late callbacks are ignored by isCurrent().
+      if let old = self.peripheral, old.identifier != p.identifier {
+        m.cancelPeripheralConnection(old)
+      }
       self.reset()
       self.peripheral = p
       p.delegate = self
@@ -151,7 +155,14 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
 
   func centralManagerDidUpdateState(_ central: CBCentralManager) {
     emit("onBluetooth", ["state": Fit3Link.name(of: central.state)])
-    if central.state == .poweredOn { scanIfReady() }
+    if central.state == .poweredOn {
+      scanIfReady()
+    } else if peripheral != nil {
+      // iOS drops every link here without calling didDisconnectPeripheral.
+      reset()
+      peripheral = nil
+      emit("onConnection", ["state": "disconnected", "message": "Bluetooth is \(Fit3Link.name(of: central.state))"])
+    }
   }
 
   func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -167,16 +178,19 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   // MARK: - Connection
 
   func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+    guard isCurrent(peripheral) else { return }
     emit("onConnection", ["state": "connected"])
     peripheral.discoverServices([serviceUUID])
   }
 
   func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+    guard isCurrent(peripheral) else { return }
     emit("onConnection", ["state": "failed", "message": error?.localizedDescription ?? "Could not connect"])
     reset()
   }
 
   func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+    guard isCurrent(peripheral) else { return }
     var body: [String: Any] = ["state": "disconnected"]
     if let error = error { body["message"] = error.localizedDescription }
     emit("onConnection", body)
@@ -184,6 +198,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+    guard isCurrent(peripheral) else { return }
     guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
       fail(peripheral, error?.localizedDescription ?? "Band service 0x1A1A not found")
       return
@@ -192,6 +207,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+    guard isCurrent(peripheral) else { return }
     let chars = service.characteristics ?? []
     notifyChar = chars.first { $0.uuid == notifyUUID }
     writeChar = chars.first { $0.uuid == writeUUID }
@@ -204,7 +220,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-    guard characteristic.uuid == notifyUUID else { return }
+    guard isCurrent(peripheral), characteristic.uuid == notifyUUID else { return }
     if let error = error {
       fail(peripheral, "Notifications refused: \(error.localizedDescription). Accept the pairing request on the iPhone and the band.")
       return
@@ -217,7 +233,8 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-    guard characteristic.uuid == notifyUUID, error == nil, let value = characteristic.value else { return }
+    guard isCurrent(peripheral), characteristic.uuid == notifyUUID, error == nil,
+          let value = characteristic.value else { return }
     emit("onData", ["hex": Fit3Link.hex(value)])
   }
 
@@ -225,6 +242,11 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
 
   private func pump() {
     guard !writing, let p = peripheral, let w = writeChar, !outbox.isEmpty else { return }
+    let type: CBCharacteristicWriteType = w.properties.contains(.write) ? .withResponse : .withoutResponse
+    let limit = p.maximumWriteValueLength(for: type)
+    if let next = outbox.first, next.count > limit {
+      emit("onConnection", ["state": "write-error", "message": "Frame of \(next.count) B is over the \(limit) B write limit"])
+    }
     if w.properties.contains(.write) {
       writing = true
       p.writeValue(outbox.removeFirst(), for: w, type: .withResponse)
@@ -235,6 +257,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+    guard isCurrent(peripheral) else { return }
     writing = false
     if let error = error {
       emit("onConnection", ["state": "write-error", "message": error.localizedDescription])
@@ -243,10 +266,16 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   }
 
   func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+    guard isCurrent(peripheral) else { return }
     pump()
   }
 
   // MARK: - Helpers
+
+  /// Callbacks for a band we've moved away from (or disconnected) are ignored.
+  private func isCurrent(_ p: CBPeripheral) -> Bool {
+    peripheral?.identifier == p.identifier
+  }
 
   private func fail(_ p: CBPeripheral, _ message: String) {
     emit("onConnection", ["state": "failed", "message": message])

@@ -36,8 +36,8 @@ The band is paired with this PC from the PC test. A band talks to one device at 
 
 ## 6. Open it
 
-1. On the PC: in VS Code, the dev server must be running (Claude starts it: `npx expo start --lan` in `mobile/`).
-2. Open **MyTracker** on the iPhone. It shows the development launcher: pick the server listed, or scan the QR code with the iPhone Camera.
+1. On the PC: in VS Code, the dev server must be running (Claude starts it: `npx expo start --dev-client --lan` in `mobile/`).
+2. Open **MyTracker** on the iPhone (same Wi-Fi as the PC; allow local network access if asked). It shows the development launcher: pick the server listed, or tap **Enter URL manually** and type the full address with `http://`, for example `http://192.168.1.4:8081` (without `http://` you get an "SSL error").
 3. Allow **Bluetooth** when asked. Sign in. Open the **Band** tab → **Scan for my band** → tap the band → **accept the pairing request on the iPhone and the band**.
 
 ## Every 7 days
@@ -46,8 +46,10 @@ A free Apple ID's signature lasts 7 days. Repeat step 4 with the same file (or l
 
 ## If something goes wrong
 
-- Sideloadly can't see the iPhone: reinstall iTunes from apple.com, use another cable, unlock the phone.
+- Sideloadly can't see the iPhone: check that **Apple Mobile Device Service** is running (Windows Services). If it's missing, install `AppleMobileDeviceSupport64.msi` on its own (see below). Also try another cable and unlock the phone.
+- Installing iTunes silently with winget (`winget install Apple.iTunes`) **skips Apple Mobile Device Support**, and Repair doesn't add it. Fix used on this PC (2026-12-26): download `iTunes64Setup.exe` from Apple, check its SHA256 against `winget show Apple.iTunes`, cut out the embedded cabinet (starts at the `MSCF` bytes), run Windows' `expand.exe <cab> -F:AppleMobileDeviceSupport64.msi <dir>`, confirm the file is signed by Apple Inc., then install it.
 - "Unable to verify app" on the iPhone: do step 5 again.
 - Band not found: make sure it was removed from Windows and reset, and the screen is on.
-- Pairing fails: forget the band in iPhone **Settings → Bluetooth** (if listed), reset the band, scan again.
+- "Connection failed (Peer removed pairing information)" or pairing fails: the iPhone kept an old pairing. iPhone **Settings → Bluetooth** → Galaxy Fit3 → ⓘ → **Forget This Device**, then scan again and accept the pairing popup. Needed after every band reset.
+- "SSL error" in the launcher: the URL must start with `http://`, not `https://`.
 - Anything else: in the Band tab tap **Share** on the protocol log and send it to Claude.

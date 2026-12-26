@@ -63,8 +63,12 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tee xcodebuild.log | grep -E "error:|warning: .*Fit3|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Debug-iphoneos/MyTracker.app
+            build > xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning: .*Fit3|BUILD (SUCCEEDED|FAILED)" xcodebuild.log || true
+          # Fail on Xcode's own exit code, and make sure the app binary itself was built.
+          test "${status:-0}" -eq 0
+          grep -q "BUILD SUCCEEDED" xcodebuild.log
+          test -f build/Build/Products/Debug-iphoneos/MyTracker.app/MyTracker
 
       - name: Upload build log on failure
         if: failure()

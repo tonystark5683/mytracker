@@ -136,3 +136,21 @@ describe('BandSession: full conversation with a fake band', () => {
     expect(band.read(s.requestBattery())).toEqual(['settings:02']);
   });
 });
+
+describe('BandSession: Get steps before the health channel is ready', () => {
+  it('re-sends the health probe instead of a data request, and says why', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock);
+    s.onNotification(band.handshake);
+    feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    feed(s, band.frames(1, fromHex('42010102')));
+    feed(s, band.frames(1, fromHex('43015f02000301')));
+    band.read(feed(s, band.frames(1, Uint8Array.of(0x44)))); // setup done, first probe sent
+
+    const out = s.requestHealthData(); // the band hasn't answered the probe yet
+    expect(band.read(out)).toEqual(['health:34']);
+    expect(events(out, 'error')).toEqual([
+      { type: 'error', message: 'Health channel not ready yet; asked the band again. Try Get steps in a few seconds.' },
+    ]);
+  });
+});

@@ -14,12 +14,12 @@ Everything else depends on it, and health data over Bluetooth has never been sho
 
 ## Done when
 
-- [ ] GitHub Actions builds an unsigned MyTracker IPA from `main` (or this branch) with no manual steps.
-- [ ] The owner installs it with Sideloadly; it opens, and Clerk sign-in still works in this build.
-- [ ] The app finds the band, connects, and completes the handshake.
-- [ ] Battery % on screen matches the band. Time on the band matches the iPhone after "Set time".
-- [ ] A steps request returns data and the number matches the band's own screen, **or** we have a protocol log proving why not, and the owner decides what to do next.
-- [ ] Protocol framing and messages have unit tests that pass on captured byte vectors.
+- [x] GitHub Actions builds an unsigned MyTracker IPA from `main` (or this branch) with no manual steps.
+- [x] The owner installs it with Sideloadly; it opens, and Clerk sign-in still works in this build.
+- [x] The app finds the band, connects, and completes the handshake.
+- [x] Battery % on screen matches the band. Time on the band matches the iPhone after "Set time".
+- [x] A steps request returns data and the number matches the band's own screen, **or** we have a protocol log proving why not, and the owner decides what to do next.
+- [x] Protocol framing and messages have unit tests that pass on captured byte vectors.
 - [ ] Docs updated: feature `band-connection`, this file, progress, decisions, bug log.
 
 Out of scope (later cycles): real Today/Heart/Sleep screens, notifications, calls, settings, backend, background syncing.
@@ -67,6 +67,7 @@ Order: 0 and 1 first (no iPhone build needed), then 2–5, then 6.
 
 ## Log
 
+- 2026-12-26: Task 6 passed on the iPhone XR: connect, handshake, time, battery, steps 120 = 120. Next: task 7 (review, docs, commit/push when the owner says).
 - 2026-12-26: Plan written. Confirmed: Expo SDK 58 supports iOS 16.4+ and needs Xcode 26.4+; unsigned-IPA + Sideloadly pipeline is a known pattern; free Apple ID = 7 days, 3 apps. Unconfirmed: `bluetooth-central` with a free Personal Team (Fit3Bridge reports background reconnect working with a free team).
 
 ## Test results
@@ -115,6 +116,36 @@ Order: 0 and 1 first (no iPhone build needed), then 2–5, then 6.
 ### Task 5: Band lab screen, 2026-12-26
 
 - `src/band/band-link.ts` (`useBandLink`), `src/app/(home)/band-lab.tsx` (tab "Band", replaced the starter's Explore), `screens/band-lab.md`, owner guide `guides/install-on-iphone.md`. tsc, lint and iOS JS bundle pass. JS only: no new native build needed.
+
+### Task 6: first test on the iPhone XR (iOS 18.7.12), 2026-12-26
+
+Setup: band removed from Windows Bluetooth and reset; Clerk Native API confirmed on (Frontend API `/v1/environment?_is_native=true` answers normally; the Clerk MCP needed a re-login, so checked this way). Sideloadly 0.80 installed `MyTracker-dev.ipa` with the owner's Apple ID (100%). Developer Mode on, developer trusted. Dev server `npx expo start --dev-client --lan`; launcher connected with `http://192.168.1.4:8081`; iOS bundle 6.3 s, 1891 modules. Signed in with Clerk in the dev build.
+
+Problems hit (both setup, no code change): BUG-003 launcher "SSL error" (URL typed without `http://`), BUG-002 `Peer removed pairing information` (iPhone kept an old pairing; fixed with Forget This Device, then the pairing popup appeared).
+
+Results, all owner-confirmed:
+
+| Check | Result |
+|---|---|
+| Connect + pair | ✅ connected 0.6 s after `connecting`, `ready` (notifications on) 7 s later; max write 512 B |
+| Handshake | ✅ transport MTU 500 (PC got less) |
+| Firmware | ✅ R390XXU0AZA3 (same as PC) |
+| Setup + time | ✅ band accepted InitSettings; owner: band clock matches the iPhone |
+| Battery | ✅ matches the band (owner) |
+| Health channel | ✅ protocol 301; data types 5, 134, 149 (7819 B large transfer, 9 chunks, acked) at connect |
+| Steps | ✅ after a walk: each "Get steps" returned type 7 (91 → 149 → 207 B as minutes were added); **app 120 = band 120** |
+
+Notes: at connect, right after a reset, there was no type 7 yet (no finished step minutes). The band sends `media 010102` every few seconds (probably asking for media playback state); ignored for now, look at it in the media/notifications cycle. The raw log has the band's serial number and an account-style id, so it is not committed.
+
+### Task 7: review and fixes, 2026-12-26
+
+- `/code-review` (medium): 6 findings, all confirmed and fixed (BUG-004). `/security-review`: no high-confidence vulnerabilities; no secrets or band address/step data in test vectors; workflow has read-only permissions and no untrusted inputs. Low-severity note kept by the owner's choice (D-034): band name "(F7B1)" and the step-test details in docs.
+- After fixes: tsc, lint, **42 Jest tests** pass (new: "Get steps before the health channel is ready"). Swift is checked by the next GitHub build.
+- **iPhone re-test after the new build (owner):**
+  - [ ] Install the new IPA with Sideloadly; open; dev server connects; sign in.
+  - [ ] Connect → ready → battery, Set time, Get steps still match the band.
+  - [ ] Turn Bluetooth off in Settings while connected → Band lab shows "Disconnected (Bluetooth is poweredOff)". Turn it on → scan → connect again.
+  - [ ] Disconnect, then connect again → works without re-pairing.
 
 ## Docs updated
 

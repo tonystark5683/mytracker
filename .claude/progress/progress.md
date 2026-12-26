@@ -2,18 +2,26 @@
 
 Updated: 2026-12-26 (end of day). This file is the hand-over for a fresh session or after `/compact`: read it first.
 
+## Resume here
+
+- **Exactly where we stopped (2026-12-26, evening):** **Cycle 1 task 6 PASSED on the iPhone XR.** MyTracker (dev build, Sideloadly, owner's Apple ID) connects to the band, pairs, handshakes (MTU 500), sets time (owner confirmed), battery matches, and steps match: **app 120 = band 120**. Details in the Cycle 1 file, "Task 6". Setup snags BUG-002 (forget band on iPhone after reset) and BUG-003 (type `http://` in the launcher) are logged and in the install guide.
+- Dev server for the dev build: `npx expo start --dev-client --lan` in `mobile/`, iPhone launcher URL `http://192.168.1.4:8081`. The app's signature expires 7 days after install (2027-01-02): re-install with Sideloadly.
+- **Task 7 in progress:** code review found 6 bugs (BUG-004), all fixed in code; security review clean. Owner decisions D-031..D-034: `learning.html` local (gitignored), direct merge to `main` (no PR), fix bugs before merging, keep "(F7B1)"/step details, no history rewrite.
+- **Next action:** push the branch → GitHub build (Swift fixes compile check) → download the new IPA with `gh` → owner re-installs with Sideloadly → owner runs the re-test checklist in the Cycle 1 file ("Task 7") → then merge `feature/band-link-proof` into `main` and push (owner already approved) → update learning.html → plan Cycle 2 with the owner.
+- Not committed: the raw protocol logs the owner pasted (they contain the band serial and an account-style id).
+
 ## Now
 
 - **Cycle 1 in progress** on branch `feature/band-link-proof` (plan: [dev-cycles/cycle-01-band-link-proof.md](../dev-cycles/cycle-01-band-link-proof.md), approved D-024).
   - Task 0 ✅ PC test against the real band: handshake, firmware R390XXU0AZA3, time sync, battery 95%, health exchange, **110 steps read = band's own count**.
-  - Task 1 ✅ Protocol core in TypeScript, `mobile/src/band/protocol/`, **41 Jest tests pass**. Committed `b831263` (branch not pushed yet).
+  - Task 1 ✅ Protocol core in TypeScript, `mobile/src/band/protocol/`, **41 Jest tests pass**. Committed `b831263` (pushed).
   - Task 2 ✅ Swift Bluetooth module `mobile/modules/fit3-ble` (transport only; written by hand because `create-expo-module` hung on Windows, D-028). Not compiled yet (needs the Mac build).
   - Task 3 ✅ `app.json`: bundle ID `com.tonystark5683.mytracker`, Bluetooth text, `bluetooth-central`, Clerk plugin with `appleSignIn: false` (D-029), `expo-dev-client`. Introspect shows no entitlements.
   - Task 4 ✅ `.github/workflows/ios-unsigned.yml`, pushed; **first run succeeded** (Xcode 26.6, Fit3Ble compiled with 0 warnings). IPA downloaded to `C:\Users\Procastinator\Desktop\MyTracker-build\MyTracker-dev.ipa`. `gh` installed and signed in as the owner (full path `"C:\Program Files\GitHub CLI\gh.exe"` until VS Code restarts).
-  - Task 5 ✅ in code: `src/band/band-link.ts` (`useBandLink`: Fit3Ble events ↔ BandSession, ordered writes) + Band lab screen `src/app/(home)/band-lab.tsx` (second tab "Band", replaced Explore). tsc, lint, iOS JS bundle pass. Not committed yet.
+  - Task 5 ✅ in code: `src/band/band-link.ts` (`useBandLink`: Fit3Ble events ↔ BandSession, ordered writes) + Band lab screen `src/app/(home)/band-lab.tsx` (second tab "Band", replaced Explore). tsc, lint, iOS JS bundle pass. Committed `87d745f` (**not pushed yet**; JS only, no rebuild needed).
   - Owner guide written: [guides/install-on-iphone.md](../guides/install-on-iphone.md) (iTunes+iCloud from apple.com, Sideloadly, remove band from Windows + reset, Developer Mode, trust).
-  - **Task 6 now:** owner installs with Sideloadly (iTunes, iCloud, Sideloadly already installed by owner). Before: remove band from Windows Bluetooth + reset band; check Clerk Native API. Dev server for the dev build: `npx expo start --dev-client --lan` (an Expo Go-mode server `--go` may still be running from earlier; stop it first).
-  - Then task 7 (review, docs, commit/push when owner says). Task 5 files are not committed yet.
+  - **Task 6 ✅ passed 2026-12-26** (steps 120 = 120). Earlier notes: owner installs with Sideloadly (**PC ready, checked 2026-12-26:** iTunes 12.13.12.3 and iCloud 7.21 (apple.com versions, via winget), Apple Mobile Device Service 20.0.1.47 running (installed separately: winget's silent iTunes skipped it), Sideloadly installed by owner from sideloadly.io (winget's copy failed its checksum)). Before: remove band from Windows Bluetooth + reset band; check Clerk Native API. Dev server for the dev build: `npx expo start --dev-client --lan` (an Expo Go-mode server `--go` may still be running from earlier; stop it first).
+  - Then task 7 (review, docs, commit/push when owner says). Branch `feature/band-link-proof` is pushed up to `a78fe36`; `87d745f` (task 5) and the learning/hook updates are local only.
 - `main` has: research, docs, design system, mobile app with Clerk sign-in (works on owner's iPhone XR in Expo Go). Last pushed commit on main: `92963c6`.
 
 ## Next
@@ -33,6 +41,7 @@ Updated: 2026-12-26 (end of day). This file is the hand-over for a fresh session
 - **Ask before assuming**: give options with a recommendation, wait for the answer. Record answers in `planning/decisions.md` (latest D-027).
 - Plan → owner approves → build. Docs change with the code: feature/screen docs, this file, the cycle file, decisions, bug log.
 - **Keep this file and the cycle file current**, so everything survives a compact.
+- **Keep `learning.html` updated** with new decisions (pros/cons), lessons, problems and fixes, and every owner prompt (verbatim).
 - Commit/push only when the owner says. Never commit secrets, `.env*`, `captures/` (personal health data, band address), `.venv/`, the owner's root `.vscode/`.
 - Public repo: test vectors must not contain the band's Bluetooth address, step counts or time zone.
 - Commit attribution line: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

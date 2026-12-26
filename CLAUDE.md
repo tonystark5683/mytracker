@@ -2,6 +2,10 @@
 
 A personal iPhone app that connects to a Samsung Galaxy Fit3 band (SM-R390) without Samsung's Android-only app. It reads health data from the band, sends phone alerts to it, changes band settings, and saves history to MongoDB. One user, an iPhone XR on iOS 18.7.12, plus an iPad for viewing.
 
+## After /compact or a new session
+
+Read `.claude/progress/progress.md` in full (start at "Resume here"), then the current dev-cycle file it names, before replying. Don't ask the owner to repeat what's written there.
+
 ## Read before you change anything
 
 1. [.claude/README.md](.claude/README.md): what every doc in `.claude/` is for.
@@ -19,6 +23,7 @@ A personal iPhone app that connects to a Samsung Galaxy Fit3 band (SM-R390) with
 - **No secrets in git or chat.** Secrets live in `.env` files, which are gitignored. A hook blocks committing them.
 - **Protocol bytes need tests.** Every encoder and decoder for the band is unit-tested against captured byte vectors.
 - **Verify on the real band and iPhone** before marking a feature done, and write down what you saw.
+- **Keep `learning.html` updated** (owner's learning journal): add new decisions with pros/cons, lessons, problems and fixes, and every owner prompt, at least at the end of each cycle and before a compact.
 
 ## Stack (decided 2026-12-26, see planning/decisions.md)
 

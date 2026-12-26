@@ -34,3 +34,7 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-028 | 2026-12-26 | Native module `Fit3Ble` written by hand from Expo's SDK 58 module template (`create-expo-module` hung on Windows at "Creating the module from template files") | Same layout the tool would produce | Claude | Final |
 | D-029 | 2026-12-26 | Clerk config plugin with `appleSignIn: false` | Clerk's plugin adds a Sign in with Apple entitlement by default; a free Apple ID can't sign it, and we don't use Apple sign-in | Claude | Final |
 | D-030 | 2026-12-26 | GitHub Actions builds an unsigned **Debug development build** (dev client); JavaScript loads from `npx expo start` on the PC | Install once with Sideloadly; JS changes don't need a reinstall. Only native changes need a new build | Claude (within approved plan) | Final |
+| D-031 | 2026-12-26 | `learning.html` stays local (gitignored) | Public repo; the journal holds all the owner's prompts | Owner (Claude recommended) | Final |
+| D-032 | 2026-12-26 | Cycle 1 lands on `main` by direct merge and push, no pull request | Owner: "direct push also works" | Owner | Final |
+| D-033 | 2026-12-26 | Fix the 6 code-review findings (BUG-004) before merging; new build + iPhone re-test first | `main` gets only iPhone-tested code | Owner (Claude recommended) | Final |
+| D-034 | 2026-12-26 | Keep the band name "Galaxy Fit3 (F7B1)" and the step-test details in the docs; no history rewrite | Security review rated it low: the band broadcasts that name anyway | Owner | Final |

@@ -136,11 +136,24 @@ export class BandSession {
     return out;
   }
 
-  /** Ask the band for its health data. Starts the capability exchange first if needed. */
+  /**
+   * Ask the band for its health data. Data requests go out only after the capability
+   * exchange; until then, (re)send the probe, since a lost probe would otherwise stall it.
+   */
   requestHealthData(): Output {
     const out: Output = { writes: [], events: [] };
-    if (this.healthProtocol === null && !this.healthRequested) this.send(out, Service.health, healthProbe);
-    else this.sendRequestData(out);
+    if (this.healthReadyAnnounced) {
+      this.sendRequestData(out);
+      return out;
+    }
+    if (this.healthRequested) {
+      out.events.push({
+        type: 'error',
+        message: 'Health channel not ready yet; asked the band again. Try Get steps in a few seconds.',
+      });
+    }
+    this.healthRequested = true;
+    this.send(out, Service.health, healthProbe);
     return out;
   }
 

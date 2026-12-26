@@ -150,6 +150,9 @@ export function useBandLink() {
         } else if (c.state === 'disconnected' || c.state === 'failed') {
           session.current = null;
           patch({ connection: c.state, message, setup: null, healthReady: false });
+        } else if (c.state === 'write-error') {
+          // One refused write doesn't end the link: keep the connected controls, show why.
+          patch({ message });
         } else {
           patch({ connection: c.state, message });
         }

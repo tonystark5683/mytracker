@@ -35,3 +35,6 @@ __pycache__/
 
 # Crash dumps from Git Bash tools
 *.stackdump
+
+# Owner's personal learning journal (contains all prompts), kept local
+learning.html
