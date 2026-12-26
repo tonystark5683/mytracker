@@ -54,6 +54,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 
 - 2026-12-26: Task 1 done: `vitals.ts` (types 10, 16, 19, 112) and `sleep.ts` (type 17 stages, merge/dedupe, totals per day), tests ported from Fit3-App's own test cases. 57 Jest tests pass (15 new), tsc clean. Steps already had distance and kcal. Not committed yet.
 - 2026-12-26: Added `expo-sqlite` ~58.0.20 (config plugin added to app.json) and `react-native-svg` 15.16.0 with `npx expo install`; expo-doctor 20/20, tsc, 57 tests pass. `npm audit --omit=dev`: 6 moderate, 2 high, from react-native-svg → css-select (css-what, domutils: only used when parsing SVG/CSS strings; we draw rings with components, no untrusted SVG) and expo → @expo/fingerprint → minimatch (build tooling). Not exploitable in our use; recheck when updating. Build moved to `macos-26-intel` (D-041). One combined build for Cycle 1 fixes + these packages (D-042).
+- 2026-12-26: Task 2 done: `BandSession` emits a numbered `health-records` batch for every SYNC_DATA (steps, vitals, sleep episodes, stages). Option `ackAfterSave` holds the SYNC ack until `confirmRecords(batch)`; default still acks at once (band-link switches it on with the store in task 3). 60 tests pass.
 
 ## Test results
 

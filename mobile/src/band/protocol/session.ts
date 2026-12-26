@@ -41,6 +41,8 @@ import {
   userAgreementRequest,
   watchInfoRequest,
 } from './messages';
+import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
+import { parseVitals, type VitalSample } from './vitals';
 import { decodeFrame, encodeMessage, handshakeMtu, handshakeReply, isHandshakeRequest, Reassembler } from './sap';
 
 export type SetupStage = 'waiting-handshake' | 'info' | 'device' | 'settings' | 'agreement' | 'ready';
@@ -55,12 +57,27 @@ export type BandEvent =
   | { type: 'health-request-accepted'; sequence: number }
   | { type: 'steps'; intervals: StepInterval[]; all: StepInterval[] }
   | { type: 'health-data'; dataType: number | null; bytes: number }
+  | {
+      type: 'health-records';
+      /** Pass to confirmRecords() once saved (ackAfterSave mode). */
+      batch: number;
+      dataType: number | null;
+      steps: StepInterval[];
+      vitals: VitalSample[];
+      sleepEpisodes: SleepEpisode[];
+      sleepStages: SleepStageRecord[];
+    }
   | { type: 'log'; direction: 'rx' | 'tx'; service: string; hex: string }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
 
 export type Clock = { nowMs: () => number; utcOffsetSeconds: () => number };
+
+export type SessionOptions = {
+  /** Hold each SYNC_DATA ack until confirmRecords(batch): the band only forgets data we've saved. */
+  ackAfterSave: boolean;
+};
 
 export class BandSession {
   private mtu = 500;
@@ -72,10 +89,13 @@ export class BandSession {
   private healthRequested = false;
   private healthProtocol: number | null = null;
   private healthReadyAnnounced = false;
+  private nextBatch = 1;
+  private pendingAcks = new Map<number, Bytes>();
 
   constructor(
     private readonly clock: Clock,
     private readonly localeId = LOCALE_EN,
+    private readonly options: SessionOptions = { ackAfterSave: false },
   ) {
     this.healthSequence = (Math.floor(clock.nowMs() / 1000) & 0x7fff) || 1;
   }
@@ -120,6 +140,17 @@ export class BandSession {
     if (whole.service === Service.oobe) this.onOobe(out, whole.message);
     else if (whole.service === Service.settings) this.onSettings(out, whole.message);
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
+    return out;
+  }
+
+  /** Records of `batch` are saved: send the band its ack (ackAfterSave mode). Safe to call twice. */
+  confirmRecords(batch: number): Output {
+    const out: Output = { writes: [], events: [] };
+    const ack = this.pendingAcks.get(batch);
+    if (ack) {
+      this.pendingAcks.delete(batch);
+      this.send(out, Service.health, ack);
+    }
     return out;
   }
 
@@ -222,14 +253,26 @@ export class BandSession {
     } else if (h.isRequest && h.id === HealthCommand.wearableMessage) {
       this.send(out, Service.health, Uint8Array.of(0x44));
     } else if (h.isRequest && h.id === HealthCommand.syncData) {
-      const ack = syncDataAck(message);
-      if (ack) this.send(out, Service.health, ack);
-      out.events.push({ type: 'health-data', dataType: message.length > 5 ? message[5] : null, bytes: message.length });
+      const dataType = message.length > 5 ? message[5] : null;
+      out.events.push({ type: 'health-data', dataType, bytes: message.length });
       const intervals = parseStepIntervals(message);
       if (intervals) {
         this.steps = mergeStepIntervals(this.steps, intervals);
         out.events.push({ type: 'steps', intervals, all: this.stepIntervals });
       }
+      const batch = this.nextBatch++;
+      out.events.push({
+        type: 'health-records',
+        batch,
+        dataType,
+        steps: intervals ?? [],
+        vitals: dataType === 16 ? [] : parseVitals(message) ?? [],
+        sleepEpisodes: parseSleepEpisodes(message) ?? [],
+        sleepStages: parseSleepStages(message) ?? [],
+      });
+      const ack = syncDataAck(message);
+      if (ack && this.options.ackAfterSave) this.pendingAcks.set(batch, ack);
+      else if (ack) this.send(out, Service.health, ack);
     } else {
       const accepted = requestDataAccepted(message);
       if (accepted !== null) out.events.push({ type: 'health-request-accepted', sequence: accepted });

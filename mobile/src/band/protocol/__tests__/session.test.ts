@@ -1,4 +1,4 @@
-import { concat, fromHex, hex } from '../bytes';
+import { concat, fromHex, hex, le32 } from '../bytes';
 import { Service } from '../messages';
 import { decodeFrame, encodeMessage, Reassembler } from '../sap';
 import { type BandEvent, BandSession, type Output } from '../session';
@@ -152,5 +152,51 @@ describe('BandSession: Get steps before the health channel is ready', () => {
     expect(events(out, 'error')).toEqual([
       { type: 'error', message: 'Health channel not ready yet; asked the band again. Try Get steps in a few seconds.' },
     ]);
+  });
+});
+
+/** A session that has finished setup and the health capability exchange. */
+function readySession(options?: { ackAfterSave: boolean }) {
+  const band = fakeBand();
+  const s = new BandSession(clock, undefined, options);
+  s.onNotification(band.handshake);
+  feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+  feed(s, band.frames(1, fromHex('42010102')));
+  feed(s, band.frames(1, fromHex('43015f02000301')));
+  feed(s, band.frames(1, Uint8Array.of(0x44)));
+  feed(s, band.frames(Service.health, fromHex(v.gmRequest)));
+  band.read(feed(s, band.frames(Service.health, Uint8Array.of(0xa0, 0x17, 0xe0, 0x13, 0x27))));
+  return { band, s };
+}
+
+describe('BandSession: typed health records and ack after save', () => {
+  const msg = stepMessage(0x2725, [{ start1990s: 1_167_000_000, steps: 46 }]);
+
+  it('reports each SYNC_DATA as a numbered batch of typed records', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.health, msg));
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(batch.dataType).toBe(7);
+    expect(batch.steps.map((i) => i.steps)).toEqual([46]);
+    expect(batch).toMatchObject({ vitals: [], sleepEpisodes: [], sleepStages: [] });
+    expect(band.read(out)).toEqual(['health:4202e0252704020101']); // default: ack straight away
+  });
+
+  it('with ackAfterSave, holds the ack until confirmRecords(batch)', () => {
+    const { band, s } = readySession({ ackAfterSave: true });
+    const out = feed(s, band.frames(Service.health, msg));
+    expect(band.read(out)).toEqual([]);
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(band.read(s.confirmRecords(batch.batch))).toEqual(['health:4202e0252704020101']);
+    expect(band.read(s.confirmRecords(batch.batch))).toEqual([]); // only once
+  });
+
+  it('decodes heart rate records into the batch', () => {
+    const { band, s } = readySession();
+    const rec = concat([1], le32(Date.UTC(2026, 11, 26) / 1000 - 631_152_000), [32, 72]);
+    const hr = concat([0x82, 3, 0xe0, 0x31, 0x27, 10, 0], le32(rec.length), rec);
+    const out = feed(s, band.frames(Service.health, hr));
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(batch.vitals).toEqual([expect.objectContaining({ type: 10, value: 72, startMs: Date.UTC(2026, 11, 26) })]);
   });
 });
