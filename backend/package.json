@@ -1,0 +1,28 @@
+{
+  "name": "mytracker-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MyTracker sync server: Express + MongoDB, Clerk-authenticated (Cycle 6)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clerk/express": "^2.1.112",
+    "cron": "^5.0.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^9.13.6"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.1.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}
