@@ -2,7 +2,7 @@
 
 Dates: planned from 2026-12-26
 Branch: `feature/band-link-proof`
-Status: **In progress** (approved 2026-12-26, D-024)
+Status: **Done 2026-12-26** (approved D-024; re-test passed on the iPhone with the combined build)
 
 ## Goal
 
@@ -20,7 +20,7 @@ Everything else depends on it, and health data over Bluetooth has never been sho
 - [x] Battery % on screen matches the band. Time on the band matches the iPhone after "Set time".
 - [x] A steps request returns data and the number matches the band's own screen, **or** we have a protocol log proving why not, and the owner decides what to do next.
 - [x] Protocol framing and messages have unit tests that pass on captured byte vectors.
-- [ ] Docs updated: feature `band-connection`, this file, progress, decisions, bug log.
+- [x] Docs updated: feature `band-connection`, this file, progress, decisions, bug log.
 
 Out of scope (later cycles): real Today/Heart/Sleep screens, notifications, calls, settings, backend, background syncing.
 
@@ -142,10 +142,13 @@ Notes: at connect, right after a reset, there was no type 7 yet (no finished ste
 - `/code-review` (medium): 6 findings, all confirmed and fixed (BUG-004). `/security-review`: no high-confidence vulnerabilities; no secrets or band address/step data in test vectors; workflow has read-only permissions and no untrusted inputs. Low-severity note kept by the owner's choice (D-034): band name "(F7B1)" and the step-test details in docs.
 - After fixes: tsc, lint, **42 Jest tests** pass (new: "Get steps before the health channel is ready"). Swift is checked by the next GitHub build.
 - **iPhone re-test after the new build (owner):**
-  - [ ] Install the new IPA with Sideloadly; open; dev server connects; sign in.
-  - [ ] Connect → ready → battery, Set time, Get steps still match the band.
-  - [ ] Turn Bluetooth off in Settings while connected → Band lab shows "Disconnected (Bluetooth is poweredOff)". Turn it on → scan → connect again.
-  - [ ] Disconnect, then connect again → works without re-pairing.
+  - [x] Install the new IPA with Sideloadly; open; dev server connects; sign in.
+  - [x] Connect → ready → battery, Set time, Get steps still match the band.
+  - [x] Turn Bluetooth off in Settings while connected → Band lab shows "Disconnected (Bluetooth is poweredOff)". Turn it on → scan → connect again.
+  - [x] Disconnect, then connect again → works without re-pairing.
+
+- **Re-test passed 2026-12-26** (combined build, run 51963966325 on `macos-26-intel`, Sideloadly reinstall): connect → ready in 0.2 s without a pairing popup; time set; battery reply; steps match the band (owner); Bluetooth off in Settings → `disconnected (Bluetooth is poweredOff)`; Bluetooth on → reconnect and full setup in ~1 s; every health batch saved, then acked (Cycle 2 store), no "save failed". First heart-rate data (type 10, 677 B) arrived and its first record decodes with the Fit3-App layout (41-byte record, 86 bpm).
+- Seen: after a reconnect the band resends all of today's records (our REQUEST_DATA asks for a full exchange, params 4/5 = 0); the store's keys make that harmless. Follow-up: send a last-sync cursor.
 
 ## Docs updated
 

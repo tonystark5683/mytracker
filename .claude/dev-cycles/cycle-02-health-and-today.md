@@ -57,6 +57,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 - 2026-12-26: Task 2 done: `BandSession` emits a numbered `health-records` batch for every SYNC_DATA (steps, vitals, sleep episodes, stages). Option `ackAfterSave` holds the SYNC ack until `confirmRecords(batch)`; default still acks at once (band-link switches it on with the store in task 3). 60 tests pass.
 - 2026-12-26: Task 3 store logic done: `src/health/store.ts` (migrate with PRAGMA user_version + WAL, `saveRecords` in one transaction with INSERT OR REPLACE keys, `todaySummary`). Tested against real SQL using Node 22's built-in `node:sqlite` behind the same async interface as expo-sqlite (`__tests__/node-db.ts`). 66 tests pass. Still to do: hook it into the app (SQLiteProvider, band link saves then `confirmRecords`).
 - 2026-12-26: Store wired into the app: `(home)/_layout.tsx` wraps the tabs in `SQLiteProvider` (`health.db`, `onInit={migrate}`) and a shared `BandProvider`; `useBand()` replaces per-screen `useBandLink()`. Each `health-records` batch is saved, then `confirmRecords` acks the band (same session only); a failed save logs and leaves the band to resend. `savedVersion` tells screens to reload. tsc (confirms expo-sqlite's `SQLiteDatabase` fits `HealthDb`), lint, 66 tests, iOS bundle export pass; bundle secret scan: only a false match inside Clerk's "Metamask_test" text.
+- 2026-12-26: iPhone check with the combined build: health batches saved, then acked; no save errors. **First heart rate from the owner's band** (type 10, 677 B; first record = 41 bytes with fields 1, 2, 5, 3, 32–35, 37, 151, 153 exactly as Fit3-App's widths; value 86). Band resends the full day on every connect (REQUEST_DATA full exchange) → dedupe by key works; follow-up: last-sync cursor.
 
 ## Test results
 
@@ -73,3 +74,5 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 - [ ] bug-log.md
 
 ## Follow-ups for next cycle
+
+- Send a last-sync cursor in REQUEST_DATA (params 4/5) so the band sends only new records.
