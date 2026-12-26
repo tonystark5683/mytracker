@@ -97,6 +97,8 @@ export type Clock = { nowMs: () => number; utcOffsetSeconds: () => number };
 export type SessionOptions = {
   /** Hold each SYNC_DATA ack until confirmRecords(batch): the band only forgets data we've saved. */
   ackAfterSave: boolean;
+  /** Tell the band call alerts are on (default) or off, matching Settings (BUG-007). */
+  callAlerts?: boolean;
 };
 
 export class BandSession {
@@ -111,6 +113,7 @@ export class BandSession {
   private healthReadyAnnounced = false;
   private nextBatch = 1;
   private notificationsReady = false;
+  private callAlertsOn: boolean;
   private notificationSeq = 0;
   private notificationQueue: { at: number; n: OutgoingNotification }[] = [];
   private pendingAcks = new Map<number, Bytes>();
@@ -121,6 +124,7 @@ export class BandSession {
     private readonly options: SessionOptions = { ackAfterSave: false },
   ) {
     this.healthSequence = (Math.floor(clock.nowMs() / 1000) & 0x7fff) || 1;
+    this.callAlertsOn = options.callAlerts ?? true;
   }
 
   get setupStage(): SetupStage {
@@ -197,6 +201,14 @@ export class BandSession {
     const out: Output = { writes: [], events: [] };
     this.notificationsReady = true;
     this.flushNotifications(out);
+    return out;
+  }
+
+  /** Settings switch: tell the band whether call alerts are on. */
+  setCallAlerts(on: boolean): Output {
+    const out: Output = { writes: [], events: [] };
+    this.callAlertsOn = on;
+    this.send(out, Service.call, callEnable(on));
     return out;
   }
 
@@ -304,7 +316,7 @@ export class BandSession {
       this.send(out, Service.health, healthProbe);
       // Alerts (Cycle 5): the band must answer the notification capability request before notifications.
       this.send(out, Service.notifications, notificationCapabilityRequest);
-      this.send(out, Service.call, callEnable(true));
+      this.send(out, Service.call, callEnable(this.callAlertsOn));
     }
   }
 

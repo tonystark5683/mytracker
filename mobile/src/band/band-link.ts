@@ -81,6 +81,8 @@ export function useBandLink(db: HealthDb | null = null) {
   const [state, setState] = useState<BandLinkState>(() => initial(Fit3Ble !== null));
   const session = useRef<BandSession | null>(null);
   const writeChain = useRef<Promise<void>>(Promise.resolve());
+  /** The Settings call-alerts switch, for new sessions (BUG-007). */
+  const callAlertsRef = useRef(true);
   /** The band we asked to connect to: remembered once it's ready. */
   const target = useRef<RememberedBand | null>(null);
 
@@ -248,7 +250,7 @@ export function useBandLink(db: HealthDb | null = null) {
         addLog(`connection: ${c.state}${message ? ` (${message})` : ''}`);
         if (c.state === 'ready') {
           // A fresh session per connection; the band starts with its handshake.
-          session.current = new BandSession(clock, undefined, { ackAfterSave: db !== null });
+          session.current = new BandSession(clock, undefined, { ackAfterSave: db !== null, callAlerts: callAlertsRef.current });
           writeChain.current = Promise.resolve();
           patch({ connection: 'ready', message: null, setup: 'waiting-handshake', scanning: false });
           addLog(`ready (max write ${c.maxWriteWithResponse} B)`);
@@ -291,34 +293,60 @@ export function useBandLink(db: HealthDb | null = null) {
   }, [addLog, apply, patch, db, countMessage]);
 
   // Alerts (Cycle 5): calls from CallKit and "Send to band" Shortcuts requests go to the band.
+  // Shortcuts requests that arrive while the band isn't connected wait here (2 min, like the
+  // session's own queue) and are sent once the band is ready (BUG-007).
+  const waitingShortcuts = useRef<{ at: number; r: ShortcutRequest }[]>([]);
+  const sendShortcuts = useCallback(() => {
+    const s = session.current;
+    if (!s) return;
+    const now = Date.now();
+    const fresh = waitingShortcuts.current.filter((w) => now - w.at <= 2 * 60_000);
+    waitingShortcuts.current = [];
+    for (const { r } of fresh) {
+      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
+      addLog(`shortcut → band: ${kind.appName}`);
+      apply(s.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
+    }
+  }, [addLog, apply]);
+  const pullShortcuts = useCallback(() => {
+    Fit3Ble?.takeShortcuts()
+      .then((list) => {
+        const now = Date.now();
+        waitingShortcuts.current = [...waitingShortcuts.current, ...list.map((r) => ({ at: now, r }))].slice(-20);
+        if (session.current) sendShortcuts();
+        else if (list.length) addLog(`${list.length} shortcut request(s) waiting for the band`);
+      })
+      .catch(() => {});
+  }, [addLog, sendShortcuts]);
+
   useEffect(() => {
     const ble = Fit3Ble;
     if (!ble) return;
-    const toBand = (r: ShortcutRequest) => {
-      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
-      const s = session.current;
-      if (!s) return addLog('shortcut not sent: band not connected');
-      addLog(`shortcut → band: ${kind.appName}`);
-      apply(s.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const later = (fn: () => void) => {
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, 2_000);
+      timers.add(id);
     };
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    pullShortcuts(); // requests saved while the app wasn't running
     const subs = [
-      ble.addListener('onShortcut', () => {
-        // Take from the native queue so nothing is sent twice.
-        for (const r of ble.takeShortcuts()) toBand(r);
-      }),
+      ble.addListener('onShortcut', pullShortcuts),
       ble.addListener('onCall', ({ event }) => {
         const s = session.current;
         addLog(`call: ${event}`);
         if (!s) return;
         if (event === 'ringing') apply(s.callRinging());
+        // Like Fit3Bridge: after "answered", the band's call screen is cleared 2 s later (it can't
+        // control the call anyway); after a missed call, the missed-call notice follows 2 s later.
         else if (event === 'answered') {
           apply(s.callAnswered());
-          timers.push(setTimeout(() => s === session.current && apply(s.callEnded()), 2_000));
+          later(() => s === session.current && apply(s.callEnded()));
         } else if (event === 'ended') apply(s.callEnded());
         else if (event === 'missed') {
           apply(s.callEnded());
-          timers.push(setTimeout(() => s === session.current && apply(s.callMissed()), 2_000));
+          later(() => s === session.current && apply(s.callMissed()));
         }
       }),
     ];
@@ -326,23 +354,20 @@ export function useBandLink(db: HealthDb | null = null) {
       subs.forEach((sub) => sub.remove());
       timers.forEach(clearTimeout);
     };
-  }, [addLog, apply]);
+  }, [addLog, apply, pullShortcuts]);
 
-  // Requests that arrived before the band was ready are sent once health/setup is ready.
+  // Waiting Shortcuts requests go out once the band is ready.
   const healthReadyFlag = state.healthReady;
   useEffect(() => {
-    if (!healthReadyFlag || !Fit3Ble) return;
-    for (const r of Fit3Ble.takeShortcuts()) {
-      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
-      session.current && apply(session.current.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
-    }
-  }, [healthReadyFlag, apply]);
+    if (healthReadyFlag) sendShortcuts();
+  }, [healthReadyFlag, sendShortcuts]);
 
   // Apply the alert switches saved in Settings when the app starts.
   useEffect(() => {
     if (!db || !Fit3Ble) return;
     Promise.all([getSetting(db, 'alerts.calls'), getSetting(db, 'alerts.keepAlive')])
       .then(([calls, keep]) => {
+        callAlertsRef.current = calls !== '0';
         Fit3Ble?.setCallAlerts(calls !== '0');
         Fit3Ble?.setKeepAlive(keep === '1');
       })
@@ -398,6 +423,11 @@ export function useBandLink(db: HealthDb | null = null) {
     counter.current.connection(Date.now(), connectedNow);
   }, [connectedNow]);
   useEffect(() => {
+    // iOS may launch the app straight into the background (Bluetooth restoration, a Shortcuts
+    // action, keep-alive): no 'change' event comes then, so check the state now (BUG-007).
+    if (AppState.currentState === 'background' && !counter.current.active) {
+      counter.current.enterBackground(Date.now(), connectedRef.current);
+    }
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'background' && !counter.current.active) {
         counter.current.enterBackground(Date.now(), connectedRef.current);
@@ -451,7 +481,9 @@ export function useBandLink(db: HealthDb | null = null) {
     },
     /** Settings switches: store and apply (D-064). */
     setCallAlerts: (on: boolean) => {
+      callAlertsRef.current = on;
       Fit3Ble?.setCallAlerts(on);
+      if (session.current) apply(session.current.setCallAlerts(on));
       if (db) setSetting(db, 'alerts.calls', on ? '1' : '0').catch(() => {});
     },
     setKeepAlive: (on: boolean) => {

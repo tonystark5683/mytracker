@@ -20,6 +20,21 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-007: Cycle 5 review: alerts could be lost or stop (8 findings)
+- Found: 2026-12-27, cycle 5 task 8, `/code-review` (medium) on `main...feature/alerts-sync`
+- Status: Fixed in code (2026-12-27); Swift checked by the next build; calls checked on the iPhone with the call test (on hold, D-069)
+- Feature: [notifications](../features/notifications.md), [call-alerts](../features/call-alerts.md)
+- Findings and fixes:
+  1. A Shortcuts request while the band was disconnected was dropped. Fix: JS keeps it (2 min, 20 items) and sends it when the band is ready.
+  2. Call monitor: with alerts off during a ringing call, the end was never seen and every later call was ignored. Fix: always track calls; only the emit depends on the switch; switching resets the state.
+  3. The native shortcut queue was changed from two threads. Fix: requests live in UserDefaults; the App Intent and `takeShortcuts` (now an AsyncFunction on the main queue) both use them on the main thread.
+  4. The band was always told call alerts were on. Fix: the session sends `08 00`/`08 01` from the Settings switch, at setup and when it changes.
+  5. A Shortcuts request that launched the app was lost (module not created yet). Fix: the intent saves to UserDefaults before posting; JS takes them at start.
+  6. Call timers piled up. Fix: ids removed when they fire. Kept on purpose (Fit3Bridge): after "answered", the band's call screen is cleared 2 s later.
+  7. State restoration needs the Bluetooth manager at launch. Fix: created when the module starts. Kept: a restored link is dropped so a new connection gets the band's handshake.
+  8. Launching straight into the background never started counting / background sync. Fix: check `AppState.currentState` at mount.
+- Guarded by: session test "call alerts setting"; device checks (disconnected band + message; call with alerts toggled).
+
 ### BUG-006: Background counter could lose or misplace its numbers (Cycle 4 review)
 - Found: 2026-12-27, cycle 4 task 5, `/code-review` (medium) on `main...feature/reliability`; all three confirmed
 - Status: Fixed (2026-12-27)

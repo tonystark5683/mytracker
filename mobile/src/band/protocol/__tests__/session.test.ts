@@ -264,3 +264,16 @@ describe('BandSession: notifications and calls (Cycle 5)', () => {
     expect(band.read(s.callMissed())[0].startsWith('call:8603')).toBe(true);
   });
 });
+
+describe('BandSession: call alerts setting (BUG-007)', () => {
+  it('tells the band calls are off when the setting is off, and on again when switched', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock, undefined, { ackAfterSave: false, callAlerts: false });
+    s.onNotification(band.handshake);
+    feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    feed(s, band.frames(1, fromHex('42010102')));
+    feed(s, band.frames(1, fromHex('43015f02000301')));
+    expect(band.read(feed(s, band.frames(1, Uint8Array.of(0x44))))).toContain('call:0800');
+    expect(band.read(s.setCallAlerts(true))).toEqual(['call:0801']);
+  });
+});

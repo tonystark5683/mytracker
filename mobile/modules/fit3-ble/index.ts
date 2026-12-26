@@ -39,7 +39,7 @@ declare class Fit3BleModule extends NativeModule<Fit3BleEvents> {
   write(hex: string): Promise<void>;
   setCallAlerts(on: boolean): void;
   setKeepAlive(on: boolean): void;
-  takeShortcuts(): ShortcutRequest[];
+  takeShortcuts(): Promise<ShortcutRequest[]>;
 }
 
 export default requireOptionalNativeModule<Fit3BleModule>('Fit3Ble');

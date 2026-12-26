@@ -10,7 +10,13 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
   private var ringing: UUID?
   private var answered: Set<UUID> = []
   private let emit: (String) -> Void
-  var enabled = false
+  /// Turning alerts on or off forgets any half-seen call, so a stale "ringing" can't block later calls.
+  var enabled = false {
+    didSet {
+      ringing = nil
+      answered = []
+    }
+  }
 
   init(emit: @escaping (String) -> Void) {
     self.emit = emit
@@ -18,22 +24,23 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
     observer.setDelegate(self, queue: DispatchQueue.main)
   }
 
+  /// Always tracks the call (BUG-007); only telling JavaScript depends on `enabled`.
   func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
-    guard enabled else { return }
     if !call.isOutgoing && !call.hasConnected && !call.hasEnded {
       if ringing == nil {
         ringing = call.uuid
-        emit("ringing")
+        if enabled { emit("ringing") }
       }
       return
     }
     guard call.uuid == ringing else { return }
     if call.hasConnected && !call.hasEnded {
       answered.insert(call.uuid)
-      emit("answered")
+      if enabled { emit("answered") }
     } else if call.hasEnded {
-      emit(answered.remove(call.uuid) != nil ? "ended" : "missed")
+      let wasAnswered = answered.remove(call.uuid) != nil
       ringing = nil
+      if enabled { emit(wasAnswered ? "ended" : "missed") }
     }
   }
 }
@@ -95,5 +102,8 @@ final class Fit3KeepAlive {
 }
 
 /// Shortcuts → app: the "Send to band" App Intent (in the app target, added by
-/// plugins/with-send-to-band-intent.js) posts this notification; the module forwards it to JS.
+/// plugins/with-send-to-band-intent.js) first saves the request under this UserDefaults key, then
+/// posts this notification. Saving first means nothing is lost if the module or JavaScript isn't
+/// running yet (BUG-007). Both sides touch the key only on the main thread.
 let fit3SendToBandNotification = Notification.Name("MyTrackerSendToBand")
+let fit3PendingShortcutsKey = "MyTrackerPendingShortcuts"

@@ -35,6 +35,11 @@ struct SendToBandIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult {
+    // Save first (the app's module or JavaScript may not be running yet), then announce it.
+    let defaults = UserDefaults.standard
+    var pending = defaults.array(forKey: "MyTrackerPendingShortcuts") as? [[String: String]] ?? []
+    pending.append(["title": title, "message": message, "app": app.rawValue])
+    defaults.set(Array(pending.suffix(20)), forKey: "MyTrackerPendingShortcuts")
     NotificationCenter.default.post(
       name: Notification.Name("MyTrackerSendToBand"),
       object: nil,

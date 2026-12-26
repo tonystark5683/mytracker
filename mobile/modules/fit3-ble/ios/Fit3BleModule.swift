@@ -8,8 +8,6 @@ public class Fit3BleModule: Module {
   private lazy var link = Fit3Link(module: self)
   private lazy var calls = Fit3CallMonitor { [weak self] event in self?.sendEvent("onCall", ["event": event]) }
   private let keepAlive = Fit3KeepAlive()
-  /// Shortcuts requests that arrived before JavaScript was listening (drained by takeShortcuts()).
-  private var pendingShortcuts: [[String: String]] = []
   private var shortcutObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
@@ -18,12 +16,12 @@ public class Fit3BleModule: Module {
     Events("onBluetooth", "onDevice", "onConnection", "onData", "onCall", "onShortcut")
 
     OnCreate {
-      self.shortcutObserver = NotificationCenter.default.addObserver(forName: fit3SendToBandNotification, object: nil, queue: .main) { [weak self] note in
-        guard let self = self else { return }
-        let info = note.userInfo as? [String: String] ?? [:]
-        self.pendingShortcuts.append(info)
-        if self.pendingShortcuts.count > 20 { self.pendingShortcuts.removeFirst() }
-        self.sendEvent("onShortcut", info)
+      // Create the Bluetooth manager now (not on first use) so iOS can restore it when it relaunches
+      // the app for the band (BUG-007).
+      self.link.start()
+      self.shortcutObserver = NotificationCenter.default.addObserver(forName: fit3SendToBandNotification, object: nil, queue: .main) { [weak self] _ in
+        // The request itself is saved in UserDefaults; JavaScript takes it with takeShortcuts().
+        self?.sendEvent("onShortcut", [:])
       }
     }
 
@@ -37,12 +35,14 @@ public class Fit3BleModule: Module {
       DispatchQueue.main.async { on ? self.keepAlive.start() : self.keepAlive.stop() }
     }
 
-    /// Shortcuts requests received so far; clears them (JS sends each to the band once).
-    Function("takeShortcuts") { () -> [[String: String]] in
-      let all = self.pendingShortcuts
-      self.pendingShortcuts = []
+    /// Shortcuts requests saved so far; clears them (JS sends each to the band once). Runs on the
+    /// main thread, like the App Intent that saves them, so the two never race.
+    AsyncFunction("takeShortcuts") { () -> [[String: String]] in
+      let defaults = UserDefaults.standard
+      let all = defaults.array(forKey: fit3PendingShortcutsKey) as? [[String: String]] ?? []
+      defaults.removeObject(forKey: fit3PendingShortcutsKey)
       return all
-    }
+    }.runOnQueue(.main)
 
     AsyncFunction("bluetoothState") { () -> String in
       self.link.bluetoothState()
@@ -106,7 +106,12 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     super.init()
   }
 
-  // The manager (and the iOS Bluetooth permission prompt) is created on first use.
+  /// Create the manager early (module start), so state restoration can work.
+  func start() {
+    queue.async { _ = self.central() }
+  }
+
+  // The manager (and the iOS Bluetooth permission prompt) is created on first use or at start().
   private func central() -> CBCentralManager {
     if let m = manager { return m }
     // A restore identifier lets iOS relaunch the app for the band after it was closed in the background.
