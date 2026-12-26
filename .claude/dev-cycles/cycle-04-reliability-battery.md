@@ -2,7 +2,7 @@
 
 Dates: planned from 2026-12-27
 Branch: `feature/reliability`
-Status: **Approved 2026-12-27** (D-048 cycle; D-055 Release build, D-056 answer screen-state messages, D-057 stay connected for now, D-058 battery measurement skipped for now)
+Status: **Done 2026-12-27** (merged with Cycle 5, D-070; Release install and counter reading still to do by the owner); approved 2026-12-27 (D-048 cycle; D-055 Release build, D-056 answer screen-state messages, D-057 stay connected for now, D-058 battery measurement skipped for now)
 
 ## Goal
 

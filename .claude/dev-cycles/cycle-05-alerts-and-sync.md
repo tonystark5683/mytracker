@@ -2,7 +2,7 @@
 
 Dates: planned from 2026-12-27
 Branch: `feature/alerts-sync` (from `feature/reliability`; one cycle, built feature by feature, one review, one merge)
-Status: **Approved 2026-12-27** (D-062 one cycle; D-063 Shortcuts Messages + Mail, config-plugin fallback; D-064 calls + keep-alive switch off by default; D-065 sync every 30 min)
+Status: **Done 2026-12-27, merging with Cycle 4 (D-070)**: test buzz, Messages and Mail verified; call test on hold (D-069); dev build for the BUG-007 Swift fixes after the merge; approved 2026-12-27 (D-062 one cycle; D-063 Shortcuts Messages + Mail, config-plugin fallback; D-064 calls + keep-alive switch off by default; D-065 sync every 30 min)
 
 ## Goal
 
@@ -44,4 +44,4 @@ The band buzzes for messages, mail and incoming calls from the iPhone, and Today
 - 2026-12-27: **iPhone checks (owner):** Settings → Send a test buzz: band buzzed ✅. Shortcuts Message automation with "Send to band": message arrived on the band ✅ (first try: owner couldn't find Automation; step-by-step iOS 18 path given). Call alert: not tested yet.
 - 2026-12-27: Mail automation → band ✅ (owner). Call-alert test on hold until tomorrow (D-069). Next: reviews, docs, merge of Cycles 4 + 5.
 - 2026-12-27: `/code-review`: 8 findings (BUG-007), fixed. `/security-review`: no vulnerabilities (only the owner's Shortcuts/Siri can run the action; no URL scheme or other entry point; length fields safe). Privacy fix from its notes: notification frames in the protocol log show only header + length ("text hidden"), test added; 103 tests. Notes kept: message text waits in UserDefaults until JS reads it (app sandbox); GPL/Samsung-plugin licensing (personal use only).
-
+- 2026-12-27: Owner: merge Cycles 4 + 5 now, dev build after (D-070).
