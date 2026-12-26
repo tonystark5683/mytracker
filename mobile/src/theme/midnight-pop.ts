@@ -25,6 +25,11 @@ export const MidnightPop = {
     accent: '#c8f03c',
     accentInk: '#111111',
     punchShadow: '#c8f03c',
+    // Chart colours validated with the dataviz checker on #17181d (midnight-pop skill).
+    plot: '#17181d',
+    heartLine: '#c8f03c',
+    sleep: { awake: '#d28e05', rem: '#00a888', light: '#e76624', deep: '#338ced' },
+    zones: { rest: '#338ced', light: '#00a888', hard: '#e76624' },
   },
   light: {
     ...shared,
@@ -37,6 +42,11 @@ export const MidnightPop = {
     accent: '#5b3df5',
     accentInk: '#ffffff',
     punchShadow: '#111111',
+    // Validated on white; yellow is under 3:1, so every stage/zone also has a text label.
+    plot: '#ffffff',
+    heartLine: '#e0446a',
+    sleep: { awake: '#f2a600', rem: '#00b894', light: '#f47230', deep: '#257de0' },
+    zones: { rest: '#257de0', light: '#00b894', hard: '#f47230' },
   },
 } as const;
 

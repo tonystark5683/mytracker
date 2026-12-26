@@ -1,3 +1,5 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,6 +16,9 @@ import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
 export default function BandLabScreen() {
   const t = useMidnightPop();
   const band = useBand();
+  const { watchLog } = band;
+  // The live protocol log updates only while this tab is open (golden rule 10).
+  useFocusEffect(useCallback(() => watchLog(), [watchLog]));
   const s = band.state;
   const connected = s.connection === 'ready';
 
