@@ -10,6 +10,7 @@ import { PopHero } from '@/components/ui/pop-hero';
 import { PunchTile } from '@/components/ui/punch-tile';
 import { Rings } from '@/components/ui/rings';
 import { GOALS } from '@/health/goals';
+import { useServerSync } from '@/sync/server-sync';
 import { todaySummary, type TodaySummary } from '@/health/store';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
@@ -21,6 +22,7 @@ export default function TodayScreen() {
   const t = useMidnightPop();
   const db = useSQLiteContext();
   const band = useBand();
+  const { syncNow } = useServerSync();
   const { savedVersion, connection, healthReady, remembered, battery, lastSyncAt } = band.state;
   const [day, setDay] = useState<TodaySummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -45,6 +47,7 @@ export default function TodayScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     band.sync();
+    syncNow();
     load();
     setTimeout(() => setRefreshing(false), 1200);
   };

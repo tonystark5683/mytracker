@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BandProvider } from '@/band/band-link';
 import { attachCrashLog, logCrash } from '@/health/crash-log';
 import { DB_NAME, migrate } from '@/health/store';
+import { ServerSyncProvider } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Signed-in area. Signed-out users are sent to sign-in. */
@@ -42,7 +43,11 @@ function BandWithStore({ children }: { children: ReactNode }) {
       }),
     [db],
   );
-  return <BandProvider db={db}>{children}</BandProvider>;
+  return (
+    <BandProvider db={db}>
+      <ServerSyncProvider db={db}>{children}</ServerSyncProvider>
+    </BandProvider>
+  );
 }
 
 /** Shown instead of the signed-in screens if one of them throws (golden rule 10). */

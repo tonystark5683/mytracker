@@ -470,6 +470,8 @@ export function useBandLink(db: HealthDb | null = null) {
       // Not connected, or stuck connecting: (re)issue the connect request.
       else if (state.remembered) connectTo(state.remembered);
     },
+    /** Data came from somewhere else (iPad download): screens reload like after a band save. */
+    dataChanged: () => setState((st) => ({ ...st, savedVersion: st.savedVersion + 1 })),
     /** Show a notification on the band (queued until the band is ready; dropped after 2 min). */
     notify: (n: OutgoingNotification) => {
       if (!session.current) return addLog('notification not sent: band not connected');

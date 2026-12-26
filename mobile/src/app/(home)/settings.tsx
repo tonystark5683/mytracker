@@ -9,6 +9,7 @@ import { useBand } from '@/band/band-link';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOALS } from '@/health/goals';
 import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
+import { IS_IPAD, useServerSync } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
@@ -82,6 +83,8 @@ export default function SettingsScreen() {
         <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
       </CalmCard>
 
+      <CloudCard />
+
       <BackgroundCard />
 
       <ErrorLogCard />
@@ -148,6 +151,28 @@ function ToggleRow({ label, hint, value, onChange }: { label: string; hint: stri
       </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.card2 }} accessibilityLabel={label} />
     </View>
+  );
+}
+
+/** Server sync status (Cycle 6): iPhone uploads, iPad downloads. */
+function CloudCard() {
+  const t = useMidnightPop();
+  const { status, syncNow } = useServerSync();
+  const when = status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
+  return (
+    <CalmCard title="Cloud backup">
+      <Row label={IS_IPAD ? 'Last download' : 'Last upload'} value={status.running ? 'Syncing…' : when} />
+      {!IS_IPAD ? <Row label="Waiting to upload" value={`${status.waiting} records`} /> : null}
+      {status.lastError ? (
+        <Text style={[styles.note, { color: t.mute }]}>Last try didn&apos;t reach the server ({status.lastError}). It tries again automatically.</Text>
+      ) : null}
+      <Button label="Sync now" onPress={syncNow} />
+      <Text style={[styles.note, { color: t.mute }]}>
+        {IS_IPAD
+          ? 'This iPad shows the history your iPhone uploads. Data is stored in your MyTracker server and MongoDB, only for your account.'
+          : 'Your health history is copied to your own MyTracker server (MongoDB), so your iPad can show it. Only your account can read it.'}
+      </Text>
+    </CalmCard>
   );
 }
 

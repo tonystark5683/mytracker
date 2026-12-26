@@ -32,7 +32,7 @@ export type HealthRecords = {
 };
 
 export const DB_NAME = 'health.db';
-const VERSION = 4;
+const VERSION = 5;
 
 /** Create or upgrade the tables (pass as SQLiteProvider's onInit). */
 export async function migrate(db: HealthDb): Promise<void> {
@@ -64,8 +64,17 @@ export async function migrate(db: HealthDb): Promise<void> {
       message TEXT NOT NULL, stack TEXT);
     CREATE TABLE IF NOT EXISTS bg_activity (
       hour_ms INTEGER PRIMARY KEY, messages INTEGER NOT NULL, wakes INTEGER NOT NULL, connected_ms INTEGER NOT NULL);
-    PRAGMA user_version = ${VERSION};
   `);
+  // v5: "uploaded to the server" marker per record (Cycle 6). Not idempotent, so only once.
+  if (version < 5) {
+    await db.execAsync(`
+      ALTER TABLE steps ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE vitals ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sleep_episodes ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE sleep_stages ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
+    `);
+  }
+  await db.execAsync(`PRAGMA user_version = ${VERSION};`);
 }
 
 export type AppError = { atMs: number; where: string; message: string; stack: string | null };
@@ -106,29 +115,34 @@ export async function setSetting(db: HealthDb, key: string, value: string | null
   else await db.runAsync('INSERT OR REPLACE INTO settings VALUES (?, ?)', key, value);
 }
 
-/** Save one batch from the band in a single transaction. Resolve before acking the band. */
-export async function saveRecords(db: HealthDb, r: HealthRecords, nowMs: number): Promise<void> {
+/**
+ * Save one batch in a single transaction. Resolve before acking the band. A saved row is marked
+ * "not uploaded" (so changes go to the server again); rows downloaded from the server pass
+ * `uploaded: true` so the iPad never sends them back (Cycle 6).
+ */
+export async function saveRecords(db: HealthDb, r: HealthRecords, nowMs: number, { uploaded = false } = {}): Promise<void> {
+  const up = uploaded ? 1 : 0;
   const sleep = mergeSleep({ episodes: [], stages: [] }, { episodes: r.sleepEpisodes, stages: r.sleepStages }, nowMs);
   await db.withTransactionAsync(async () => {
     for (const s of r.steps) {
       await db.runAsync(
-        'INSERT OR REPLACE INTO steps VALUES (?, ?, ?, ?, ?, ?, ?)',
-        s.startMs, s.steps, s.walk, s.run, s.meters, s.kcal, s.durationMs,
+        'INSERT OR REPLACE INTO steps (start_ms, steps, walk, run, meters, kcal, duration_ms, uploaded) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        s.startMs, s.steps, s.walk, s.run, s.meters, s.kcal, s.durationMs, up,
       );
     }
     for (const v of r.vitals) {
       const at = v.endMs ?? v.startMs;
       if (v.startMs === null || at === null || v.type === 16) continue;
       await db.runAsync(
-        'INSERT OR REPLACE INTO vitals VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        v.type, v.startMs, at, v.endMs, v.value, v.min, v.max, v.uuid,
+        'INSERT OR REPLACE INTO vitals (type, start_ms, measured_ms, end_ms, value, min, max, uuid, uploaded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        v.type, v.startMs, at, v.endMs, v.value, v.min, v.max, v.uuid, up,
       );
     }
     for (const e of sleep.episodes) {
-      await db.runAsync('INSERT OR REPLACE INTO sleep_episodes VALUES (?, ?, ?, ?)', e.id, e.startMs, e.endMs, e.score);
+      await db.runAsync('INSERT OR REPLACE INTO sleep_episodes (id, start_ms, end_ms, score, uploaded) VALUES (?, ?, ?, ?, ?)', e.id, e.startMs, e.endMs, e.score, up);
     }
     for (const s of sleep.stages) {
-      await db.runAsync('INSERT OR REPLACE INTO sleep_stages VALUES (?, ?, ?, ?)', s.sleepId, s.startMs, s.endMs, s.kind);
+      await db.runAsync('INSERT OR REPLACE INTO sleep_stages (sleep_id, start_ms, end_ms, kind, uploaded) VALUES (?, ?, ?, ?, ?)', s.sleepId, s.startMs, s.endMs, s.kind, up);
     }
   });
 }

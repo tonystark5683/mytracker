@@ -33,3 +33,11 @@ The iPhone uploads its health history to our own server and MongoDB, and the iPa
 | 4 | Phone: uploaded markers, upload after save / on open, retry when offline | Jest on real SQL; airplane-mode check |
 | 5 | iPad: download records into the local store; wider layout | owner's iPad shows the same totals as the iPhone |
 | 6 | Reviews (code + security: auth, data exposure), docs, learning.html, merge | |
+
+## Log
+
+- 2026-12-27: Plan approved (D-071..D-074). Secrets moved into `backend/.env` (names only shown; MONGODB_URI, CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, MONGODB_DB, PORT, CLERK_TELEMETRY_DISABLED). Old copies still in root `.env` and `mobile/.env.local` (remove after go-live, ask the owner).
+- 2026-12-27: Tasks 1–2: `backend/` Express + Mongoose + `@clerk/express`; `POST /api/sync` (validated, idempotent upserts per user), `GET /api/records?since=`, public `/api/health`; 8 tests (Vitest + Supertest + in-memory MongoDB): idempotent, users isolated, body can't choose the user, bad input rejected. Smoke test against the real cluster OK. npm audit: 0.
+- 2026-12-27: Task 3: owner created the Render web service **https://mytracker-wshu.onrender.com** (root `backend`, free, env vars from backend/.env). Checked: `/api/health` 200 in 0.3 s; `/api/records` and `/api/sync` without a token → 401.
+- 2026-12-27: Task 4: store v5 (`uploaded` marker, named-column inserts), `src/sync/sync.ts` (`uploadPending`, `downloadNew`), `ServerSyncProvider` (iPhone: upload 5 s after saves + on open; iPad: download on open/pull/Sync now), Settings "Cloud backup" card, Today pull-to-refresh syncs. 108 mobile tests, tsc, lint, iOS bundle pass. JS only.
+
