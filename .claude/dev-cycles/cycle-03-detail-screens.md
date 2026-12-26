@@ -47,3 +47,6 @@ Out of scope: heart-rate Month view, workouts and floors (the band's data types 
 ## Log
 
 - 2026-12-26: Owner chose Cycle 3 = detail screens. Plan drafted while waiting for tonight's sleep test.
+- 2026-12-26: Task 1 done: `src/health/detail.ts` (heartDay with zone minutes, rangesByDay, stepsByDay, sleepNight) + `zones.ts` (220 − age), 8 new tests on real SQL (79 total).
+- 2026-12-26: Tasks 2–6 built: chart components in `src/components/charts/` (HeartLine with press-and-drag readout and 30-min gap breaks, ZoneBar, StageTimeline with tap-for-length, WeekBars with labelled goal line + ticks on goal days), validated chart colours added to the theme, `ScreenHeader`, `Segmented`, `days.ts`; screens `heart.tsx` (Today/Week), `sleep.tsx` (‹ › nights, night-gradient hero, stages, totals, fallback when stages are incomplete), `steps.tsx` (punch week chart, totals); Today's Heart and Calories tiles and the ring labels open them. tsc, lint, 79 tests, iOS bundle pass. Waiting for the iPhone check (and tonight's sleep).
+

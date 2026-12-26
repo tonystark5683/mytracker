@@ -99,9 +99,9 @@ export default function TodayScreen() {
                 ]}
               />
               <View style={styles.heroLabels}>
-                <HeroStat label="Steps" value={fmt(day?.steps)} extra={day && day.meters > 0 ? `${(day.meters / 1000).toFixed(1)} km` : undefined} />
-                <HeroStat label="Active min" value={String(day?.activeMinutes ?? 0)} />
-                <HeroStat label="Sleep" value={sleep ? hm(sleep.minutes) : '—'} />
+                <HeroStat label="Steps" value={fmt(day?.steps)} extra={day && day.meters > 0 ? `${(day.meters / 1000).toFixed(1)} km` : undefined} href="/steps" />
+                <HeroStat label="Active min" value={String(day?.activeMinutes ?? 0)} href="/steps" />
+                <HeroStat label="Sleep" value={sleep ? hm(sleep.minutes) : '—'} href="/sleep" />
               </View>
             </View>
           </PopHero>
@@ -114,33 +114,41 @@ export default function TodayScreen() {
             value={day?.heartRate ? String(day.heartRate.value) : '—'}
             unit="bpm"
             note={day?.heartRate ? `${day.heartRate.min}–${day.heartRate.max} today` : 'No reading yet'}
+            href="/heart"
           />
           <Tile index={1} title="Blood oxygen" value={day?.spo2 ? String(day.spo2.value) : '—'} unit="%" note={day?.spo2 ? at(day.spo2.atMs) : 'No reading yet'} />
           <Tile index={2} title="Stress" value={day?.stress ? String(day.stress.value) : '—'} unit="/100" note={day?.stress ? at(day.stress.atMs) : 'No reading yet'} />
-          <Tile index={3} title="Calories" value={day ? fmt(Math.round(day.kcal)) : '—'} unit="kcal" note="from steps" inverted />
+          <Tile index={3} title="Calories" value={day ? fmt(Math.round(day.kcal)) : '—'} unit="kcal" note="from steps" inverted href="/steps" />
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function HeroStat({ label, value, extra }: { label: string; value: string; extra?: string }) {
+type DetailHref = '/heart' | '/sleep' | '/steps';
+
+function HeroStat({ label, value, extra, href }: { label: string; value: string; extra?: string; href: DetailHref }) {
   return (
-    <View>
+    <Pressable onPress={() => router.push(href)} accessibilityRole="button" accessibilityHint={`Opens ${label} details`} hitSlop={4} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Text style={styles.heroLabel}>{label}</Text>
       <Text style={styles.heroValue}>
         {value}
         {extra ? <Text style={styles.heroExtra}>  {extra}</Text> : null}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
-function Tile({ index, title, value, unit, note, inverted }: { index: number; title: string; value: string; unit: string; note: string; inverted?: boolean }) {
+function Tile({ index, title, value, unit, note, inverted, href }: { index: number; title: string; value: string; unit: string; note: string; inverted?: boolean; href?: DetailHref }) {
   const t = useMidnightPop();
   const ink = inverted ? t.cream : t.ink;
   return (
     <Animated.View entering={ZoomIn.delay(80 + index * 60).springify().damping(12)} style={styles.cell}>
+      <Pressable
+        disabled={!href}
+        onPress={() => href && router.push(href)}
+        accessibilityRole={href ? 'button' : undefined}
+        style={({ pressed }) => ({ transform: [{ translateX: pressed ? 3 : 0 }, { translateY: pressed ? 3 : 0 }] })}>
       <PunchTile inverted={inverted} accessibilityLabel={`${title}: ${value === '—' ? 'no reading yet' : `${value} ${unit}`}. ${note}`}>
         <Text style={[styles.tileTitle, { color: ink }]}>{title}</Text>
         <Text style={[styles.tileValue, { color: ink }]}>
@@ -149,6 +157,7 @@ function Tile({ index, title, value, unit, note, inverted }: { index: number; ti
         </Text>
         <Text style={[styles.tileNote, { color: ink }]}>{note}</Text>
       </PunchTile>
+      </Pressable>
     </Animated.View>
   );
 }
