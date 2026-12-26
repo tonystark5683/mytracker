@@ -28,6 +28,10 @@ Protocol details: [research/02](../research/02-fit3-ble-protocol.md).
 | `mobile/src/band/protocol/session.ts` | `BandSession`: the whole conversation as a pure state machine (notifications in → writes + events out) |
 | `mobile/src/band/protocol/__tests__/*` | Jest tests; `band-vectors.ts` holds real non-personal bytes the band accepted |
 | `tools/fit3-pc/fit3_pc_test.py` | PC test tool (Python + bleak) used to verify the protocol on the real band |
+| `mobile/modules/fit3-ble/ios/Fit3BleModule.swift` | iOS Bluetooth transport (CoreBluetooth): scan, connect, notify, ordered writes |
+| `mobile/modules/fit3-ble/index.ts` | JS binding for the Swift module (null in Expo Go) |
+| `mobile/app.json` | Bundle ID, Bluetooth permission text, `bluetooth-central` background mode |
+| `.github/workflows/ios-unsigned.yml` | Builds the unsigned dev-build IPA |
 
 ## Tests
 

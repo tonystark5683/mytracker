@@ -90,6 +90,25 @@ Order: 0 and 1 first (no iPhone build needed), then 2–5, then 6.
 - **41 tests pass**: published vectors (WatchInfo frame, time sync, battery), real bytes the owner's band accepted (GM and 759-byte wearable capability responses, REQUEST_DATA, acks), fragmentation at MTU 500/200/120, reassembly order, CRC check value, large-data chunks, step parsing and the resend-dedupe rule, and a full `BandSession` conversation with a fake band.
 - Real step logs are not committed (personal data); step tests use synthetic records in the real layout.
 - `npx tsc --noEmit` and `npx expo lint` pass.
+- Committed `b831263`.
+
+### Task 2: Swift Bluetooth module, 2026-12-26
+
+- `mobile/modules/fit3-ble/` (local Expo module, iOS only): `expo-module.config.json`, `ios/Fit3Ble.podspec` (iOS 16.4, CoreBluetooth), `ios/Fit3BleModule.swift`, `index.ts`.
+- Swift = transport only: scan (by name "Fit3" or service 0x1A1A; also lists already-connected bands), connect, discover service/characteristics, enable notifications (iOS pairing prompt appears here), ordered writes (with response when supported), events `onBluetooth`, `onDevice`, `onConnection` (`connecting|connected|ready|disconnected|failed|write-error`), `onData` (hex). No background restoration yet.
+- JS uses `requireOptionalNativeModule`, so the module is `null` in Expo Go and the app still runs there.
+- `create-expo-module` hung on Windows; files written from Expo's 58.0.9 template (D-028).
+- Swift can't be compiled on Windows: **first compile happens in the GitHub build (task 4)**.
+
+### Task 3: native build config, 2026-12-26
+
+- `app.json`: `ios.bundleIdentifier` `com.tonystark5683.mytracker`, `supportsTablet`, `NSBluetoothAlwaysUsageDescription`, `UIBackgroundModes: [bluetooth-central]`, `ITSAppUsesNonExemptEncryption: false`; plugins `expo-secure-store`, `["@clerk/expo", {"appleSignIn": false}]` (D-029). `expo-dev-client` installed.
+- `expo prebuild` refuses iOS on Windows; `npx expo config --type introspect` confirmed: bundle ID, Bluetooth text, background mode, URL schemes `mytracker` + `exp+mytracker`, **no entitlements**.
+
+### Task 4: GitHub Actions build, 2026-12-26
+
+- `.github/workflows/ios-unsigned.yml`: `macos-26` runner, newest Xcode, Node 22, `npm ci`, **unit tests**, `expo prebuild --platform ios --clean`, unsigned Debug `xcodebuild` for device, zip `Payload/` → artifact **`MyTracker-dev-ipa`** (14 days). On failure uploads `xcodebuild-log`. Runs on push to `main`/`feature/**` touching `mobile/**`, or manually.
+- Local checks before push: 41 tests, tsc, lint, YAML parse all pass.
 
 ## Docs updated
 

@@ -1,0 +1,88 @@
+# Builds an UNSIGNED iOS development build of MyTracker (dev client + Fit3Ble module).
+# The owner signs and installs the .ipa with Sideloadly and a free Apple ID (7-day signature).
+# JavaScript is not embedded: the dev client loads it from `npx expo start` on the PC.
+# Plan: .claude/dev-cycles/cycle-01-band-link-proof.md (task 4).
+name: iOS unsigned dev build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'feature/**']
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios-unsigned.yml'
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Select newest Xcode (Expo SDK 58 needs Xcode 26.4+)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Unit tests (band protocol)
+        run: npm test -- --ci
+
+      - name: Generate the iOS project (prebuild + CocoaPods)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build for device without signing
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/MyTracker.xcworkspace \
+            -scheme MyTracker \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E "error:|warning: .*Fit3|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Debug-iphoneos/MyTracker.app
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: mobile/xcodebuild.log
+          if-no-files-found: ignore
+
+      - name: Package MyTracker-dev.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Debug-iphoneos/MyTracker.app Payload/
+          zip -qry MyTracker-dev.ipa Payload
+          ls -lh MyTracker-dev.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTracker-dev-ipa
+          path: mobile/MyTracker-dev.ipa
+          retention-days: 14

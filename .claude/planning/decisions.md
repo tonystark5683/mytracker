@@ -31,3 +31,6 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-025 | 2026-12-26 | Band protocol logic in TypeScript (tested with Jest on Windows); the Swift module only scans, connects and moves bytes | Faster to test and fix; background pieces may move to Swift later | Owner (Claude recommended) | Final |
 | D-026 | 2026-12-26 | Test the band from the PC first with a Python `bleak` script (`tools/fit3-pc/`) | Answers the health-data question before any iPhone build | Owner | Final |
 | D-027 | 2026-12-26 | iOS bundle ID `com.tonystark5683.mytracker` | Owner | Owner | Final |
+| D-028 | 2026-12-26 | Native module `Fit3Ble` written by hand from Expo's SDK 58 module template (`create-expo-module` hung on Windows at "Creating the module from template files") | Same layout the tool would produce | Claude | Final |
+| D-029 | 2026-12-26 | Clerk config plugin with `appleSignIn: false` | Clerk's plugin adds a Sign in with Apple entitlement by default; a free Apple ID can't sign it, and we don't use Apple sign-in | Claude | Final |
+| D-030 | 2026-12-26 | GitHub Actions builds an unsigned **Debug development build** (dev client); JavaScript loads from `npx expo start` on the PC | Install once with Sideloadly; JS changes don't need a reinstall. Only native changes need a new build | Claude (within approved plan) | Final |
