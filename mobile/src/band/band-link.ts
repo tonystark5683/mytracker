@@ -84,8 +84,33 @@ export function useBandLink(db: HealthDb | null = null) {
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
 
+  // The protocol log lives in a ref; screen state gets a copy only while someone watches it
+  // (the Band tab), so other screens don't re-render for every message (golden rule 10).
+  const logRef = useRef<LogLine[]>([]);
+  const logWatchers = useRef(0);
   const addLog = useCallback((text: string) => {
-    setState((s) => ({ ...s, log: [...s.log.slice(-(MAX_LOG - 1)), { at: Date.now(), text }] }));
+    logRef.current = [...logRef.current.slice(-(MAX_LOG - 1)), { at: Date.now(), text }];
+    if (logWatchers.current > 0) setState((s) => ({ ...s, log: logRef.current }));
+  }, []);
+  /** Show the live log while a screen is focused; returns the function that stops it. */
+  const watchLog = useCallback(() => {
+    logWatchers.current += 1;
+    setState((s) => ({ ...s, log: logRef.current }));
+    return () => {
+      logWatchers.current -= 1;
+    };
+  }, []);
+
+  // Scanning stops by itself after 30 s (golden rule 10).
+  const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopScanning = useCallback(() => {
+    if (scanTimer.current) clearTimeout(scanTimer.current);
+    scanTimer.current = null;
+    setState((s) => ({ ...s, scanning: false }));
+    Fit3Ble?.stopScan().catch(() => {});
+  }, []);
+  useEffect(() => () => {
+    if (scanTimer.current) clearTimeout(scanTimer.current);
   }, []);
 
   /** Queue frames to the band, strictly in order. */
@@ -229,6 +254,8 @@ export function useBandLink(db: HealthDb | null = null) {
 
   const connectTo = useCallback(
     (band: RememberedBand) => {
+      if (scanTimer.current) clearTimeout(scanTimer.current);
+      scanTimer.current = null;
       target.current = band;
       Fit3Ble?.connect(band.id).catch((e) => addLog(`connect failed: ${String(e)}`));
     },
@@ -260,11 +287,14 @@ export function useBandLink(db: HealthDb | null = null) {
     scan: () => {
       patch({ devices: [], scanning: true, message: null });
       Fit3Ble?.startScan().catch((e) => addLog(`scan failed: ${String(e)}`));
+      if (scanTimer.current) clearTimeout(scanTimer.current);
+      scanTimer.current = setTimeout(() => {
+        addLog('scan stopped after 30 s');
+        stopScanning();
+      }, 30_000);
     },
-    stopScan: () => {
-      patch({ scanning: false });
-      Fit3Ble?.stopScan().catch(() => {});
-    },
+    stopScan: stopScanning,
+    watchLog,
     connect: (id: string) => connectTo({ id, name: state.devices.find((d) => d.id === id)?.name ?? 'Galaxy Fit3' }),
     /** Today's pull-to-refresh: ask for new data, or reconnect first. */
     sync: () => {
@@ -282,7 +312,7 @@ export function useBandLink(db: HealthDb | null = null) {
     syncTime: () => run((s) => s.syncTime()),
     readBattery: () => run((s) => s.requestBattery()),
     readSteps: () => run((s) => s.requestHealthData()),
-    logText: () => state.log.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'),
+    logText: () => logRef.current.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'),
   };
 }
 

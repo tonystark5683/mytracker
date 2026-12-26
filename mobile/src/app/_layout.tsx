@@ -13,6 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { installGlobalErrorHandler } from '@/health/crash-log';
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
 
@@ -23,6 +24,7 @@ if (!publishableKey) {
 }
 
 SplashScreen.preventAutoHideAsync();
+installGlobalErrorHandler();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();

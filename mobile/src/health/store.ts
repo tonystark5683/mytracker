@@ -32,7 +32,7 @@ export type HealthRecords = {
 };
 
 export const DB_NAME = 'health.db';
-const VERSION = 2;
+const VERSION = 3;
 
 /** Create or upgrade the tables (pass as SQLiteProvider's onInit). */
 export async function migrate(db: HealthDb): Promise<void> {
@@ -55,10 +55,42 @@ export async function migrate(db: HealthDb): Promise<void> {
       PRIMARY KEY (sleep_id, start_ms, end_ms));
   `);
   // v2: small key/value settings (remembered band, personal info, goals).
+  // v3: on-phone crash log (D-049).
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS app_errors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, place TEXT NOT NULL,
+      message TEXT NOT NULL, stack TEXT);
     PRAGMA user_version = ${VERSION};
   `);
+}
+
+export type AppError = { atMs: number; where: string; message: string; stack: string | null };
+const MAX_ERRORS = 200;
+
+/** Save an error to the on-phone crash log; keeps only the newest 200. */
+export async function recordError(db: HealthDb, e: AppError): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO app_errors (at_ms, place, message, stack) VALUES (?, ?, ?, ?)',
+    e.atMs, e.where.slice(0, 100), e.message.slice(0, 1000), e.stack?.slice(0, 4000) ?? null,
+  );
+  await db.runAsync(
+    'DELETE FROM app_errors WHERE id NOT IN (SELECT id FROM app_errors ORDER BY id DESC LIMIT ?)',
+    MAX_ERRORS,
+  );
+}
+
+/** Newest first. */
+export async function listErrors(db: HealthDb, limit: number): Promise<AppError[]> {
+  const rows = await db.getAllAsync<{ at_ms: number; place: string; message: string; stack: string | null }>(
+    'SELECT at_ms, place, message, stack FROM app_errors ORDER BY id DESC LIMIT ?',
+    limit,
+  );
+  return rows.map((r) => ({ atMs: r.at_ms, where: r.place, message: r.message, stack: r.stack }));
+}
+
+export async function clearErrors(db: HealthDb): Promise<void> {
+  await db.runAsync('DELETE FROM app_errors');
 }
 
 export async function getSetting(db: HealthDb, key: string): Promise<string | null> {

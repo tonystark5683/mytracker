@@ -61,6 +61,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 - 2026-12-26: Cycle 1 merged to `main` by the owner (PR #1). New branch `feature/today-screen`. Owner decisions: D-044 goals, D-045 Settings page via gear (account, goals, band, personal health info, about), D-046 auto-reconnect to the remembered band, D-047 these are JS-only (no new build).
 - 2026-12-26: Task 4 built: store v2 (`settings` table, active minutes), band link remembers the band + reconnects on open/foreground + `sync()` + `forgetBand()`; routes now `(home)/_layout` (providers + Stack) → `(tabs)` (Today, Band) + `settings`; components Rings, PunchTile, CalmCard; Today and Settings screens. 69 tests, tsc, lint, iOS bundle pass. Waiting for the iPhone check.
 - 2026-12-26: First iPhone screenshots (dark): Today shows real data (693 steps, 0.5 km, 34 active min, heart 95 bpm range 71–107, SpO2 99 %, stress 80, 26 kcal, battery 89 %, "synced just now"); Settings shows account and the remembered band. Sleep empty (no night since the reset). Fixed: tab bar used the starter's blue; now Midnight Pop (accent icon, muted labels). The pink floating gear is Expo's dev-menu button (dev builds only).
+- 2026-12-26: Owner accepted the Today and Settings screens ("looks good, move forward"). Owner asked about mobile best practices (battery, stability, crashes) → D-048, D-049, golden rule 10. Quick fixes done: on-phone crash log (store v3 `app_errors`, newest 200, `crash-log.ts`, global JS error handler, error boundary with "Try again" on the signed-in screens, Error log card in Settings with Share/Clear); scanning stops after 30 s or on connect; protocol log kept in a ref and copied to screen state only while the Band tab is open. 71 tests, tsc, lint, iOS bundle pass.
 
 ## Test results
 
@@ -77,5 +78,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 - [ ] bug-log.md
 
 ## Follow-ups for next cycle
+
+- **Reliability & battery cycle (D-048), before background syncing:** what the app does in the background (the band's `media 010102` every few seconds wakes it), a full-day battery measurement in iPhone Settings → Battery, disconnect or quiet mode when backgrounded if needed.
 
 - Send a last-sync cursor in REQUEST_DATA (params 4/5) so the band sends only new records.

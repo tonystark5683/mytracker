@@ -1,5 +1,5 @@
 import { SleepStage } from '../../band/protocol/sleep';
-import { getSetting, migrate, saveRecords, setSetting, todaySummary, type HealthRecords } from '../store';
+import { clearErrors, getSetting, listErrors, migrate, recordError, saveRecords, setSetting, todaySummary, type HealthRecords } from '../store';
 import { nodeDb } from './node-db';
 
 const day = Date.UTC(2026, 11, 26);
@@ -18,7 +18,7 @@ describe('health store (expo-sqlite)', () => {
   it('creates the tables once (migration is idempotent)', async () => {
     const db = await freshDb();
     await migrate(db);
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 2 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 3 });
   });
 
   it('sums today\'s steps, distance and calories; a resent minute replaces, never doubles', async () => {
@@ -94,5 +94,26 @@ describe('health store: active minutes and settings', () => {
     expect(await db.getFirstAsync<{ n: number }>('SELECT steps AS n FROM steps')).toEqual({ n: 50 });
     await setSetting(db, 'k', 'v');
     expect(await getSetting(db, 'k')).toBe('v');
+  });
+});
+
+describe('crash log', () => {
+  it('records errors newest first, keeps the latest 200, and clears', async () => {
+    const db = await freshDb();
+    for (let i = 0; i < 205; i++) await recordError(db, { atMs: i, where: 'test', message: `boom ${i}`, stack: null });
+    const list = await listErrors(db, 500);
+    expect(list).toHaveLength(200);
+    expect(list[0]).toEqual({ atMs: 204, where: 'test', message: 'boom 204', stack: null });
+    expect(list[199].message).toBe('boom 5');
+    await clearErrors(db);
+    expect(await listErrors(db, 10)).toEqual([]);
+  });
+
+  it('cuts very long messages and stacks', async () => {
+    const db = await freshDb();
+    await recordError(db, { atMs: 1, where: 'w', message: 'x'.repeat(5000), stack: 'y'.repeat(20_000) });
+    const [e] = await listErrors(db, 1);
+    expect(e.message.length).toBe(1000);
+    expect(e.stack?.length).toBe(4000);
   });
 });

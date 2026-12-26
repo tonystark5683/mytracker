@@ -60,3 +60,15 @@ In the same change, update whichever of these apply:
 - Code from GPL projects (Fit3-App, Fit3Bridge) is fine to use for personal use. Note the source in a comment.
 - FitBridge is proprietary. The owner accepted the risk of using it for personal use (decision D-007). Prefer the GPL sources where they cover the same thing.
 - Don't publish the app to the App Store or distribute it while it contains GPL or proprietary code.
+
+## 10. Battery and stability (D-048)
+
+- **No polling.** Let the band push data. Scan only when the user asks, and stop scanning after 30 s or on connect. One pending connect request, no retry loops.
+- **Sync only when useful:** app open, pull-to-refresh, later a background schedule that is measured first.
+- **Nothing in the background without a reason.** Before adding background work, measure its battery cost (iPhone Settings → Battery, a full day) and write the result in the cycle file.
+- **Never crash on outside data.** Bytes from the band, values from the database and text the user types are checked before use. Decode inside try/catch; reject unknown layouts instead of guessing.
+- **Screens recover from errors.** Every route group has an error boundary that records the error in the on-phone crash log and offers "Try again".
+- **No data loss.** Ack the band only after the save succeeds; write in transactions.
+- **Keep the UI thread free.** Animations run on Reanimated's UI thread and stop under Reduce Motion. Don't update screen state for things nobody is looking at (the protocol log updates only while the Band tab is open).
+- **Clean up.** Every listener, timer and subscription is removed when its screen or provider goes away.
+

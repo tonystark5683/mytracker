@@ -3,12 +3,12 @@ import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useBand } from '@/band/band-link';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOALS } from '@/health/goals';
-import { getSetting, setSetting } from '@/health/store';
+import { type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
@@ -80,6 +80,8 @@ export default function SettingsScreen() {
         <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
       </CalmCard>
 
+      <ErrorLogCard />
+
       <CalmCard title="About">
         <Row label="Version" value={Constants.expoConfig?.version ?? '—'} />
         <Text style={[styles.note, { color: t.mute }]}>
@@ -88,6 +90,55 @@ export default function SettingsScreen() {
         </Text>
       </CalmCard>
     </ScrollView>
+  );
+}
+
+/** On-phone crash log (D-049): count, latest error, Share, Clear. */
+function ErrorLogCard() {
+  const t = useMidnightPop();
+  const db = useSQLiteContext();
+  const [errors, setErrors] = useState<AppError[]>([]);
+
+  useEffect(() => {
+    listErrors(db, 200)
+      .then(setErrors)
+      .catch(() => {});
+  }, [db]);
+
+  const text = () =>
+    errors.map((e) => `${new Date(e.atMs).toISOString()} [${e.where}] ${e.message}${e.stack ? `\n${e.stack}` : ''}`).join('\n\n');
+
+  const onClear = () =>
+    Alert.alert('Clear the error log?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear',
+        style: 'destructive',
+        onPress: () => {
+          clearErrors(db)
+            .then(() => setErrors([]))
+            .catch(() => {});
+        },
+      },
+    ]);
+
+  return (
+    <CalmCard title="Error log">
+      <Row label="Errors saved" value={String(errors.length)} />
+      {errors[0] ? (
+        <Text style={[styles.note, { color: t.mute }]} numberOfLines={2}>
+          Latest: {errors[0].message}
+        </Text>
+      ) : (
+        <Text style={[styles.note, { color: t.mute }]}>No errors. If the app ever hits one, it&apos;s saved here (only on this phone).</Text>
+      )}
+      {errors.length > 0 ? (
+        <>
+          <Button label="Share error log" onPress={() => Share.share({ message: text() }).catch(() => {})} />
+          <Button label="Clear" onPress={onClear} danger />
+        </>
+      ) : null}
+    </CalmCard>
   );
 }
 

@@ -1,10 +1,13 @@
 import { useAuth } from '@clerk/expo';
-import { Redirect, Stack } from 'expo-router';
+import { type ErrorBoundaryProps, Redirect, Stack } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BandProvider } from '@/band/band-link';
+import { attachCrashLog, logCrash } from '@/health/crash-log';
 import { DB_NAME, migrate } from '@/health/store';
+import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Signed-in area. Signed-out users are sent to sign-in. */
 export default function HomeLayout() {
@@ -28,5 +31,37 @@ export default function HomeLayout() {
 
 /** The band connection saves health data to the phone's database before acking the band. */
 function BandWithStore({ children }: { children: ReactNode }) {
-  return <BandProvider db={useSQLiteContext()}>{children}</BandProvider>;
+  const db = useSQLiteContext();
+  useEffect(() => attachCrashLog(db), [db]);
+  return <BandProvider db={db}>{children}</BandProvider>;
 }
+
+/** Shown instead of the signed-in screens if one of them throws (golden rule 10). */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const t = useMidnightPop();
+  useEffect(() => logCrash('screen', error), [error]);
+  return (
+    <View style={[styles.error, { backgroundColor: t.app }]}>
+      <Text style={[styles.errorTitle, { color: t.text }]} accessibilityRole="header">
+        Something went wrong
+      </Text>
+      <Text style={[styles.errorBody, { color: t.mute }]}>
+        It&apos;s saved in the error log (Settings). Your health data is safe on this phone.
+      </Text>
+      <Pressable
+        onPress={retry}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.errorButton, { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 }]}>
+        <Text style={[styles.errorButtonText, { color: t.accentInk }]}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  error: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
+  errorTitle: { fontFamily: Font.extrabold, fontSize: 25, letterSpacing: -0.9 },
+  errorBody: { fontFamily: Font.medium, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  errorButton: { minHeight: 48, minWidth: 160, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  errorButtonText: { fontFamily: Font.extrabold, fontSize: 16 },
+});
