@@ -20,6 +20,16 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-006: Background counter could lose or misplace its numbers (Cycle 4 review)
+- Found: 2026-12-27, cycle 4 task 5, `/code-review` (medium) on `main...feature/reliability`; all three confirmed
+- Status: Fixed (2026-12-27)
+- Feature: [band-connection](../features/band-connection.md)
+- Findings and fixes:
+  1. Counts were written only on an hour change or when the app came back, so an app killed overnight lost them. Fix: write every 20 messages, on each new hour, on return, and when the provider unmounts; connected time is checkpointed on each write.
+  2. A long connected stretch was written into one hour (could exceed 24 h in 24 h). Fix: connected time is split at clock-hour boundaries.
+  3. iOS's short "inactive" state (Control Center, app switcher, incoming call) counted as background. Fix: only the "background" state starts counting.
+- Guarded by: `src/health/__tests__/bg-counter.test.ts` (6 tests; logic moved into the pure `BackgroundCounter`).
+
 ### BUG-005: Code review of Cycle 2 task 4 + reliability fixes (5 findings)
 - Found: 2026-12-26, cycle 2 task 7, `/code-review` (medium) on `main...feature/today-screen`; all five confirmed in the code
 - Status: Fixed in code (2026-12-26); device check with the owner

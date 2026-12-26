@@ -47,4 +47,5 @@ Know, with numbers, how much battery MyTracker uses in daily life, cut what's wa
 - 2026-12-27: Task 2 done: `mediaChangedState`/`mediaChangedReply` in messages.ts, session answers service 9 `01 01 <s>` with `57 01 01 <s>`; tests.
 - 2026-12-27: Task 1 done: store v4 `bg_activity` (per-hour messages, wake-ups, connected ms), band link counts in memory while backgrounded and writes on return/hour change; Settings card "Background activity (24 h)". 83 tests.
 - 2026-12-27: Task 3: `.github/workflows/ios-release.yml` (Release, JS bundled, checks `main.jsbundle` is inside the app and the Clerk secret is set; manual or on change of the workflow file). Checked: `expo-dev-launcher` is `debugOnly`, so the Release app opens straight into MyTracker.
+- 2026-12-27: Task 5: `/code-review` found 3 counter issues (BUG-006), fixed by moving the logic into a pure, tested `BackgroundCounter` (hour splitting, periodic writes, ignores 'inactive'). 89 tests.
 
