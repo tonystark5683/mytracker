@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTracker: pick a design</title>
+<meta name="claude:search" content="Comparison page for four MyTracker app design directions for a Galaxy Fit3 companion app: A Soft Pop clean modern, B Midnight Punch dark with neobrutalist accents, C Neo-Glass neobrutalism and glass hybrid, and D Y2K Chrome. Each card shows a screenshot, a loudness meter, who it suits, and a link to the full animated preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f1f0ec;color:#121212;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-.03em;margin:0 0 10px;font-weight:800}
+.lead{margin:0 0 32px;max-width:62ch;color:#4a4a4a;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:24px}
+a.card{display:flex;flex-direction:column;background:#fff;border-radius:22px;overflow:hidden;color:inherit;text-decoration:none;border:1px solid #e2e0da;transition:translate .2s,box-shadow .2s}
+a.card:hover{translate:0 -4px;box-shadow:0 20px 40px -24px #0005}
+a.card:focus-visible{outline:3px solid #2b6bff;outline-offset:3px}
+.shot{aspect-ratio:16/9;overflow:hidden;background:#ddd}
+.shot img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:10px;flex:1}
+.name{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.name b{font-size:22px;letter-spacing:-.02em}
+.letter{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.meter{display:flex;align-items:center;gap:8px;font-size:13px;color:#555;margin-left:auto}
+.meter span{display:flex;gap:3px}
+.meter i{width:14px;height:8px;border-radius:2px;background:#dedcd5}
+.meter i.on{background:#121212}
+.body p{margin:0;color:#3d3d3d}
+.fit{font-size:14px;color:#555}
+.fit b{color:#121212}
+.go{margin-top:auto;font-weight:700}
+.chosen{margin-bottom:40px;border:3px solid #121212;box-shadow:6px 6px 0 #c8f03c}
+.chosen .shot{aspect-ratio:21/9}
+.sub{font-size:24px;letter-spacing:-.02em;margin:0 0 16px}
+.old{margin-top:28px;font-size:15px;color:#4a4a4a}
+.old a{color:#121212;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MyTracker designs</h1>
+  <p class="lead">Chosen on 26 December: <b>Midnight Pop</b>, which combines Midnight Punch (B) with Soft Pop (A). The four directions explored before it are below.</p>
+  <a class="card chosen" href="e-midnight-pop.html">
+    <div class="shot"><img src="previews/e-midnight-pop.png" alt="Screenshot of the chosen design, Midnight Pop"></div>
+    <div class="body"><div class="name"><span class="letter" style="background:linear-gradient(135deg,#5b3df5,#e0446a)">✓</span><b>Midnight Pop</b><span class="meter">Chosen design</span></div>
+      <p>Midnight Punch's dark app and chunky punch tiles on Today, Steps and Alerts, plus Soft Pop's gradient hero cards and big Geist numbers. Light mode uses Soft Pop's colours.</p>
+      <span class="go">Open Midnight Pop →</span></div>
+  </a>
+  <h2 class="sub">Explored directions</h2>
+  <div class="grid" id="grid"></div>
+  <p class="old">The first, calm dark design is still here for reference: <a href="mytracker-design.html">original v1</a>.</p>
+</div>
+<script>
+{
+  const designs = [
+    { k: 'A', name: 'Soft Pop', file: 'a-modern-genz.html', img: 'previews/a-modern-genz.png', color: '#5b3df5', loud: 2,
+      what: 'Clean and modern. Big confident numbers, one violet-to-coral gradient card per screen, calm white everywhere else, floating dark tab bar.',
+      fit: 'You want it to feel like a polished, premium iPhone app that stays easy on the eyes.' },
+    { k: 'B', name: 'Midnight Punch', file: 'b-modern-brutal-accents.html', img: 'previews/b-modern-brutal-accents.png', color: '#121212', loud: 3,
+      what: 'Sleek dark app most of the time. Today, Steps and Alerts switch to chunky cream tiles with thick borders and lime hard shadows.',
+      fit: 'You like neobrutalism but only where it matters, with a calm app the rest of the time.' },
+    { k: 'C', name: 'Neo-Glass', file: 'mytracker-design-v2.html', img: 'previews/mytracker-design-v2.png', color: '#7cab00', loud: 4,
+      what: 'Loud by day, glassy by night. Bright flat bento tiles with stickers for activity, frosted glass over a moving aurora for sleep and pairing.',
+      fit: 'You want the full neobrutalism and glass mix, with a different mood for day and night.' },
+    { k: 'D', name: 'Y2K Chrome', file: 'd-y2k-chrome.html', img: 'previews/d-y2k-chrome.png', color: '#ff2e93', loud: 5,
+      what: 'The crazy one. Black void, glowing grid floor, chrome titles, spinning holographic borders, glitching numbers, a 3D band and retro OS windows.',
+      fit: 'You want something nobody else has. Most motion and glow, so it uses the most battery.' }
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('grid').innerHTML = designs.map(d => `
+    <a class="card" href="${esc(d.file)}">
+      <div class="shot"><img src="${esc(d.img)}" alt="Screenshot of design ${esc(d.k)}, ${esc(d.name)}" loading="lazy"></div>
+      <div class="body">
+        <div class="name"><span class="letter" style="background:${d.color}">${esc(d.k)}</span><b>${esc(d.name)}</b>
+          <span class="meter" aria-label="Loudness ${d.loud} of 5">Loudness <span>${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d.loud ? 'on' : ''}"></i>`).join('')}</span></span></div>
+        <p>${esc(d.what)}</p>
+        <p class="fit"><b>Pick it if:</b> ${esc(d.fit)}</p>
+        <span class="go">Open design ${esc(d.k)} →</span>
+      </div>
+    </a>`).join('');
+}
+</script>
+</body>
+</html>

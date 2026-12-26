@@ -1,0 +1,50 @@
+# Feature: Health data sync
+
+Status: Planned
+Requirements: R-10, R-11, R-12, R-13, R-14, R-15
+Screens: [today](../screens/today.md), [heart-rate](../screens/heart-rate.md), [sleep](../screens/sleep.md), [steps](../screens/steps.md)
+
+## What it does
+
+Reads every health metric the band records (steps, distance, calories, floors, heart rate, sleep and stages, SpO2, stress, workouts), saves it on the phone, and keeps it up to date.
+
+## How it works (plan)
+
+- Answer the band's GM capability request on service 10 first.
+- Request and ack data by type: steps 7, heart rate 10, sleep 16/17, stress 19, SpO2 112 (research/02).
+- Live heart rate can also come from the standard Heart Rate Service 0x180D.
+- Decode into typed records, save with expo-sqlite, mark as unsynced for the backend.
+
+Protocol details: [research/02](../research/02-fit3-ble-protocol.md).
+
+## Files
+
+None yet. List every file here when it's created.
+
+| File | Role |
+|---|---|
+
+## Tests
+
+Unit tests:
+- Decoder tests from Fit3-App's captured vectors for each type
+- Ack logic: band doesn't resend after a correct ack
+
+Device checks (iPhone XR with the band):
+- Steps today match the band's screen
+- Last night's sleep total matches the band (Gadgetbridge saw wrong totals)
+- SpO2 and stress values look sane
+
+## Regression checklist
+
+Filled in when built.
+
+## Limits and known issues
+
+**Unproven on iPhone.** Tested first in Cycle 1. Workout records aren't documented yet.
+
+## History
+
+| Date | Change | Cycle |
+|---|---|---|
+| 2026-12-26 | Planned | 0 |

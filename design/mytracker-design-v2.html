@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTracker C: Neo-Glass</title>
+<meta name="claude:search" content="Design preview v2 for MyTracker, a personal iPhone app for a Galaxy Fit3 fitness band, in a Gen Z neobrutalism and glassmorphism hybrid style. Seven animated phone screens: bold bento tiles with thick black borders, hard shadows and stickers for activity, heart rate, steps and alerts, and frosted glass over a glowing aurora for sleep and pairing. Includes the style rules and questions to approve.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#111;--paper:#fff8ec;--lime:#c8f03c;--pink:#ff8fc7;--blue:#8fb2ff;--yellow:#ffd84d;--orange:#ff9f5a;--night:#120d2a;--gl:#f5f3ff;--gl2:#c9c3e6;--bd:2.5px solid var(--ink);--sh:4px 4px 0 var(--ink)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--lime);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.u{font-family:Unbounded,Inter,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #2b5bff;outline-offset:3px}
+/* page */
+.hero{padding:36px 16px 28px;max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:18px 40px;align-items:end;justify-content:space-between}
+.hero h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;max-width:15ch}
+.hero p{margin:0;max-width:58ch;font-size:17px}
+.bbtn{min-height:48px;padding:10px 20px;border:var(--bd);border-radius:14px;background:#fff;box-shadow:var(--sh);font-weight:700;transition:translate .12s,box-shadow .12s}
+.bbtn:active{translate:4px 4px;box-shadow:0 0 0 var(--ink)}
+.stage{background:var(--paper);border-top:var(--bd);padding:36px 16px 60px}
+.wrap{max-width:1240px;margin:0 auto}
+.note{font-size:13px;margin:0 0 24px}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:40px 24px;justify-items:center}
+figure{margin:0;width:300px}
+figcaption{margin-top:14px;font-size:14px}
+figcaption b{display:block;font:700 16px Unbounded,sans-serif;margin-bottom:2px}
+.tagm{display:inline-block;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:99px;padding:1px 8px;margin-right:6px;background:#fff}
+.tagm.g{background:#2a2050;color:#fff;border-color:#2a2050}
+/* phone */
+.ph{position:relative;width:300px;height:650px;border-radius:44px;border:9px solid #0a0a0a;overflow:hidden;display:flex;flex-direction:column;box-shadow:8px 8px 0 var(--ink)}
+.ph::before{content:"";position:absolute;top:0;left:50%;translate:-50% 0;width:118px;height:24px;background:#0a0a0a;border-radius:0 0 16px 16px;z-index:9}
+.sb{display:flex;justify-content:space-between;padding:8px 22px 0;font-size:12px;font-weight:700;height:30px;position:relative;z-index:2}
+.scr{flex:1;min-height:0;overflow:hidden;padding:4px 14px 0;display:flex;flex-direction:column;gap:11px;position:relative;z-index:2}
+.br{background:var(--paper);color:var(--ink)}
+.gs{background:var(--night);color:var(--gl)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hd h2{margin:0;font-size:22px;line-height:1.1;font-weight:800}
+.hd small{display:block;font:500 12px Inter,sans-serif;opacity:.75;margin-top:3px}
+/* brutal parts */
+.t{border:var(--bd);border-radius:18px;box-shadow:var(--sh);padding:12px;position:relative}
+.t h3{margin:0;font:700 12px Inter,sans-serif;display:flex;align-items:center;gap:6px}
+.n{font:800 28px/1.05 Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+.n small{font:600 12px Inter,sans-serif}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bento .w2{grid-column:span 2}
+.lime{background:var(--lime)}.pink{background:var(--pink)}.blue{background:var(--blue)}.yel{background:var(--yellow)}.org{background:var(--orange)}.wh{background:#fff}.ink{background:var(--ink);color:#fff}
+.stk{position:absolute;z-index:5;font:800 11px Unbounded,sans-serif;background:var(--yellow);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);border-radius:10px;padding:4px 8px;rotate:-7deg;white-space:nowrap}
+.mq{border:var(--bd);background:var(--ink);color:var(--lime);border-radius:12px;overflow:hidden;white-space:nowrap;font:800 12px Unbounded,sans-serif;padding:6px 0}
+.mq span{display:inline-block;padding-left:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;background:#fff;box-shadow:2px 2px 0 var(--ink)}
+.chip .d{width:8px;height:8px;border-radius:50%;background:#14a44d;border:1.5px solid var(--ink)}
+.prs{transition:translate .12s,box-shadow .12s}
+.prs:active{translate:4px 4px;box-shadow:0 0 0 var(--ink)}
+.bx{display:block;width:100%;min-height:46px;border:var(--bd);border-radius:14px;box-shadow:var(--sh);font:800 14px Unbounded,sans-serif}
+/* toggle */
+.tg{width:52px;height:30px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;position:relative;flex:none;transition:background .2s}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;border:2.5px solid var(--ink);box-shadow:2px 2px 0 var(--ink);transition:translate .35s cubic-bezier(.3,1.6,.5,1)}
+.tg[aria-pressed=true]{background:var(--lime)}
+.tg[aria-pressed=true]::after{translate:22px 0}
+.tg:disabled{opacity:.45;cursor:not-allowed}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:2px solid var(--ink);font-size:14px;font-weight:600}
+.li:first-child{border-top:0}
+.li .x{flex:1}
+.li .x small{display:block;font-weight:500;font-size:12px;opacity:.7}
+/* tab bars */
+.tab{position:absolute;left:14px;right:14px;bottom:16px;z-index:6;display:flex;justify-content:space-around;padding:6px;border-radius:22px;font-size:10px;font-weight:700}
+.br .tab{background:#fff;border:var(--bd);box-shadow:var(--sh)}
+.gs .tab{background:rgba(255,255,255,.1);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.2);color:var(--gl2)}
+.tab span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 9px;border-radius:14px}
+.tab svg{width:20px;height:20px}
+.br .tab .on{background:var(--lime);border:2px solid var(--ink)}
+.gs .tab .on{background:rgba(255,255,255,.18);color:#fff}
+.pad{height:70px;flex:none}
+/* glass parts */
+.aur{position:absolute;inset:0;z-index:1;overflow:hidden}
+.aur i{position:absolute;width:220px;height:220px;border-radius:50%;filter:blur(55px);opacity:.6}
+.aur i:nth-child(1){background:#6b4dff;top:-40px;left:-60px}
+.aur i:nth-child(2){background:#ff4fa3;top:200px;right:-90px;width:200px;height:200px;opacity:.45}
+.aur i:nth-child(3){background:#14c8b0;bottom:-60px;left:10px;opacity:.4}
+.gp{background:rgba(255,255,255,.08);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:14px}
+.gp h3{margin:0 0 6px;font:600 12px Inter,sans-serif;color:var(--gl2)}
+.gs .n small{color:var(--gl2)}
+/* charts */
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:5px 9px;font-size:12px;line-height:1.3;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:7;translate:-50% -115%;box-shadow:2px 2px 0 var(--lime)}
+.tip b{font:700 13px Unbounded,sans-serif}
+.bars{display:flex;align-items:end;gap:6px;height:140px;position:relative;padding-top:6px}
+.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:end;font-size:10px;font-weight:700;cursor:default}
+.bars i{display:block;width:100%;border:2px solid var(--ink);border-radius:8px 8px 3px 3px;background:#fff;transform-origin:bottom}
+.bars i.met{background:var(--lime)}
+.bars em{font-style:normal;height:12px;line-height:12px}
+.goal{position:absolute;left:0;right:0;border-top:2.5px dashed var(--ink);pointer-events:none}
+.goal b{position:absolute;right:0;top:-20px;font:800 10px Unbounded,sans-serif;background:var(--ink);color:var(--yellow);padding:2px 6px;border-radius:6px}
+.hyp{display:grid;grid-template-columns:44px 1fr;gap:5px 8px;font-size:11px;color:var(--gl2);align-items:center}
+.hyp .tr{position:relative;height:18px;background:rgba(255,255,255,.06);border-radius:6px}
+.hyp .tr i{position:absolute;top:0;bottom:0;border-radius:5px;box-shadow:0 0 0 1.5px #1b1533}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.leg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px;color:var(--gl2)}
+.leg b{color:#fff;font-family:Unbounded}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+/* ring */
+.ring{width:96px;height:96px;rotate:-90deg;flex:none}
+.ring circle{fill:none;stroke-width:13}
+/* pairing */
+.radar{position:relative;height:230px;display:grid;place-items:center}
+.radar span{position:absolute;width:96px;height:96px;border-radius:50%;border:2px solid var(--lime);opacity:0}
+.band{position:relative;width:66px;height:120px;border-radius:22px;background:#0a0a0a;border:3px solid #3b3463;display:grid;place-items:center;z-index:2;box-shadow:0 0 40px #6b4dff88}
+.band::before,.band::after{content:"";position:absolute;left:14px;right:14px;height:58px;background:#2a2346;z-index:-1}
+.band::before{top:-54px;border-radius:12px 12px 0 0}.band::after{bottom:-54px;border-radius:0 0 12px 12px}
+.band em{font:800 15px Unbounded,sans-serif;font-style:normal;color:var(--lime)}
+.steps{display:flex;flex-direction:column;gap:9px;font-size:13px}
+.steps div{display:flex;gap:10px;align-items:center}
+.steps i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font:700 11px Inter;background:rgba(255,255,255,.12);flex:none}
+.steps .ok i{background:var(--lime);color:var(--ink)}
+/* band screen */
+.bandhero{height:210px;margin-top:6px;display:grid;place-items:center;position:relative}
+.bandhero .band{scale:.78;box-shadow:6px 6px 0 var(--ink);border-color:var(--ink)}
+.bandhero .band::before,.bandhero .band::after{background:var(--pink);border:2.5px solid var(--ink)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:250px;z-index:4;border-radius:28px 28px 0 0;padding:16px 14px 90px;background:rgba(18,13,42,.72);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:var(--gl);border-top:1px solid rgba(255,255,255,.25);display:flex;flex-direction:column;gap:10px}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.35);margin:-6px auto 4px}
+.sheet .li{border-top:1px solid rgba(255,255,255,.14);padding:9px 2px;font-weight:500}
+.sheet .li:first-of-type{border-top:0}
+.sheet .tg{border-color:#fff;background:transparent}
+.sheet .tg::after{border-color:#fff;box-shadow:none;background:#fff}
+.sheet .tg[aria-pressed=true]{background:var(--lime);border-color:var(--ink)}
+.sheet .tg[aria-pressed=true]::after{border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+/* rules section */
+.rules{margin-top:60px}
+.rules h2{font-size:clamp(26px,3.6vw,36px);line-height:1.1;margin:0 0 8px;font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:22px}
+.cols .t{padding:18px}
+.cols h3{font:800 17px Unbounded,sans-serif;margin:0 0 10px}
+.sw{display:flex;align-items:center;gap:10px;font-size:14px;padding:4px 0}
+.sw i{width:26px;height:26px;border-radius:8px;border:2px solid var(--ink);flex:none}
+.sw code{margin-left:auto;font-size:12px}
+.glassdemo{background:var(--night);color:var(--gl);position:relative;overflow:hidden}
+.glassdemo .aur i{width:160px;height:160px}
+.glassdemo>*{position:relative;z-index:2}
+ol.ask{margin:14px 0 0;padding-left:22px;max-width:72ch}
+ol.ask li{margin:8px 0}
+/* motion */
+.play .mq span{animation:mq 14s linear infinite}
+@keyframes mq{to{translate:-50% 0}}
+.play .pop{animation:pop .55s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes pop{from{opacity:0;scale:.85;translate:0 12px}}
+.play .rg{animation:draw 1.3s cubic-bezier(.2,.8,.2,1) .2s both}
+@keyframes draw{from{stroke-dashoffset:var(--c)}}
+.play .bars i{animation:grow .8s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes grow{from{transform:scaleY(0)}}
+.play .line{animation:dash 1.6s ease-out both}
+@keyframes dash{from{stroke-dashoffset:var(--len)}}
+.play .hyp .tr i{animation:wipe .8s ease-out both}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}}
+.play .radar span{animation:ping 2.4s ease-out infinite}
+.play .radar span:nth-child(2){animation-delay:.8s}.play .radar span:nth-child(3){animation-delay:1.6s}
+@keyframes ping{from{opacity:.9;scale:.6}to{opacity:0;scale:2.5}}
+.play .beat{animation:beat 1s ease-in-out infinite}
+@keyframes beat{0%,100%{scale:1}15%{scale:1.25}30%{scale:1}45%{scale:1.15}}
+.play .aur i{animation:drift 18s ease-in-out infinite alternate}
+.play .aur i:nth-child(2){animation-duration:22s}.play .aur i:nth-child(3){animation-duration:26s}
+@keyframes drift{to{translate:40px 60px;scale:1.15}}
+.play .wig{animation:wig 1.2s ease-in-out infinite}
+@keyframes wig{0%,60%,100%{rotate:0}10%,30%{rotate:-14deg}20%,40%{rotate:14deg}}
+.play .stk{animation:stk .6s cubic-bezier(.3,1.8,.5,1) .9s both}
+@keyframes stk{from{scale:0;rotate:-30deg}}
+.play .float{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{translate:0 -8px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div>
+    <h1>C · Neo-Glass, loud by day, glassy by night</h1>
+    <p>Neobrutalism for activity, heart, steps and alerts. Frosted glass over a moving aurora for sleep and pairing. The band screen mixes both. Tap anything; charts show values on hover or tap.</p>
+  </div>
+  <button class="bbtn" id="replay" type="button">Replay animations</button>
+</header>
+
+<main class="stage">
+<div class="wrap">
+  <p class="note">All numbers are sample data, not from your band. The first design is still at design/mytracker-design.html.</p>
+
+  <div class="phones play" id="phones">
+
+    <!-- 1 Pairing: glass -->
+    <figure>
+      <div class="ph gs">
+        <div class="aur"><i></i><i></i><i></i></div>
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Let's link<br>your band<small>Galaxy Fit3 · SM-R390</small></h2></div>
+          <div class="radar"><span></span><span></span><span></span><div class="band float"><em>9:41</em></div><div class="stk" style="top:24px;right:4px;rotate:8deg">step 3 of 3</div></div>
+          <div class="gp steps">
+            <div class="ok"><i>✓</i>Band reset from its own Settings</div>
+            <div class="ok"><i>✓</i>Bluetooth on, band close by</div>
+            <div><i>3</i>Accept pairing on both screens</div>
+          </div>
+          <button class="bx lime prs" type="button" style="color:var(--ink)">Searching…</button>
+        </div>
+      </div>
+      <figcaption><b>1 · Pairing</b><span class="tagm g">Glass</span>Aurora drifts, rings ping, band floats.</figcaption>
+    </figure>
+
+    <!-- 2 Today: brutal bento -->
+    <figure>
+      <div class="ph br">
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Today<small>Friday, 26 December</small></h2><span class="chip"><span class="d"></span>82%</span></div>
+          <div class="mq" aria-hidden="true"><span>STEPS 7,812 ✦ HEART 72 BPM ✦ SLEEP 7H 12M ✦ SPO2 97% ✦ STRESS LOW ✦ STEPS 7,812 ✦ HEART 72 BPM ✦ SLEEP 7H 12M ✦ SPO2 97% ✦ STRESS LOW ✦ </span></div>
+          <div class="bento">
+            <div class="t lime w2 pop prs" style="display:flex;gap:12px;align-items:center">
+              <svg class="ring" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" stroke="#fff" /><circle cx="48" cy="48" r="40" stroke="var(--ink)" stroke-width="15"/><circle cx="48" cy="48" r="40" stroke="#fff" stroke-width="11"/><circle class="rg" cx="48" cy="48" r="40" stroke="var(--ink)" stroke-width="11" stroke-linecap="round" data-p=".78"/></svg>
+              <div><h3>Steps</h3><div class="n" data-n="7812">0</div><small style="font-weight:600">of 8,000 · 98%</small></div>
+              <div class="stk" style="top:-12px;right:10px">5-day streak</div>
+            </div>
+            <div class="t pink pop prs" style="animation-delay:.06s"><h3><svg class="beat" width="14" height="14" viewBox="0 0 24 24" fill="var(--ink)"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>Heart</h3><div class="n"><span data-n="72">0</span> <small>bpm</small></div></div>
+            <div class="t blue pop prs" style="animation-delay:.12s"><h3>Sleep</h3><div class="n">7h12<small>m</small></div></div>
+            <div class="t yel pop prs" style="animation-delay:.18s"><h3>SpO2</h3><div class="n"><span data-n="97">0</span><small>%</small></div></div>
+            <div class="t org pop prs" style="animation-delay:.24s"><h3>Calories</h3><div class="n"><span data-n="412">0</span></div></div>
+            <div class="t ink w2 pop prs" style="animation-delay:.3s"><h3>Stress · low</h3><div style="display:flex;gap:4px;margin-top:8px"><i style="flex:1;height:12px;border-radius:4px;background:var(--lime)"></i><i style="flex:1;height:12px;border-radius:4px;background:var(--lime)"></i><i style="flex:1;height:12px;border-radius:4px;background:var(--lime)"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i><i style="flex:1;height:12px;border-radius:4px;background:#ffffff33"></i></div><small style="display:block;margin-top:6px;font-size:12px">31 of 100, calmer than yesterday</small></div>
+          </div>
+          <div class="pad"></div>
+        </div>
+        <nav class="tab" data-on="0"></nav>
+      </div>
+      <figcaption><b>2 · Today</b><span class="tagm">Brutal</span>Bento tiles pop in, ribbon scrolls, sticker slaps on.</figcaption>
+    </figure>
+
+    <!-- 3 Heart: brutal pink -->
+    <figure>
+      <div class="ph br" style="background:var(--pink)">
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Heart rate<small>Resting 58 · max 141 today</small></h2><svg class="beat" width="30" height="30" viewBox="0 0 24 24" fill="#fff" stroke="var(--ink)" stroke-width="2"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg></div>
+          <div class="n" style="font-size:56px"><span data-n="72">0</span> <small style="font-size:16px">bpm now</small></div>
+          <div class="t wh"><div class="chart" id="hr"><svg height="160"></svg><div class="tip"></div></div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="chip" style="background:var(--blue)">Rest 62%</span><span class="chip" style="background:var(--lime)">Light 28%</span><span class="chip" style="background:var(--orange)">Hard 10%</span>
+          </div>
+          <div class="bento">
+            <div class="t wh"><h3>Resting</h3><div class="n">58<small> bpm</small></div></div>
+            <div class="t yel"><h3>Max</h3><div class="n">141<small> bpm</small></div></div>
+          </div>
+          <div class="pad"></div>
+        </div>
+        <nav class="tab" data-on="1"></nav>
+      </div>
+      <figcaption><b>3 · Heart rate</b><span class="tagm">Brutal</span>Line draws in; drag on the chart for values.</figcaption>
+    </figure>
+
+    <!-- 4 Sleep: glass -->
+    <figure>
+      <div class="ph gs">
+        <div class="aur"><i></i><i></i><i></i></div>
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Sleep<small>11:48 pm – 7:00 am</small></h2><svg width="34" height="34" viewBox="0 0 24 24" class="float"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="#f5f3ff"/></svg></div>
+          <div class="gp"><h3>Last night</h3><div class="n">7h 12m <small>score 84</small></div>
+            <div class="hyp" id="hyp" style="margin-top:12px"></div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;margin:6px 0 0 52px;color:var(--gl2)"><span>12am</span><span>2</span><span>4</span><span>6</span></div>
+          </div>
+          <div class="gp"><h3>Stages</h3><div class="stack" id="sstack" style="margin:8px 0 10px"></div><div class="leg" id="sleg"></div></div>
+          <div class="pad"></div>
+        </div>
+        <nav class="tab" data-on="1"></nav>
+      </div>
+      <figcaption><b>4 · Sleep</b><span class="tagm g">Glass</span>Calm at night: stages wipe in, moon floats.</figcaption>
+    </figure>
+
+    <!-- 5 Steps: brutal -->
+    <figure>
+      <div class="ph br">
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Steps<small>This week</small></h2></div>
+          <div class="t yel" style="padding-top:14px"><h3>Week total</h3><div class="n"><span data-n="51992">0</span></div>
+            <div class="chart" style="margin-top:22px"><div class="bars" id="bars"></div><div class="tip"></div></div>
+            <div class="stk" style="top:-12px;right:12px;background:var(--lime);rotate:6deg">goal hit 4 of 7</div>
+          </div>
+          <div class="bento">
+            <div class="t wh"><h3>Distance</h3><div class="n">5.6<small> km</small></div></div>
+            <div class="t blue"><h3>Floors</h3><div class="n">9</div></div>
+            <div class="t ink w2 prs" style="display:flex;justify-content:space-between;align-items:center"><span><b style="display:block;font:800 14px Unbounded">Evening walk</b><small>32 min · 3,410 steps · 118 bpm</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c8f03c" stroke-width="3"><path d="m9 6 6 6-6 6"/></svg></div>
+          </div>
+          <div class="pad"></div>
+        </div>
+        <nav class="tab" data-on="1"></nav>
+      </div>
+      <figcaption><b>5 · Steps</b><span class="tagm">Brutal</span>Bars bounce up; ticks mark goal days.</figcaption>
+    </figure>
+
+    <!-- 6 Alerts: brutal -->
+    <figure>
+      <div class="ph br" style="background:var(--blue)">
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Alerts<small>What the band buzzes for</small></h2></div>
+          <div class="t ink" style="display:flex;align-items:center;gap:12px">
+            <span class="wig" style="width:46px;height:46px;border-radius:50%;background:var(--lime);border:2.5px solid #fff;display:grid;place-items:center;flex:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="var(--ink)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .6 3.6 1 1 0 0 1-.25 1z"/></svg></span>
+            <span style="font-size:13px"><b style="display:block;font:800 15px Unbounded">Incoming call</b>Band rings while MyTracker runs</span>
+          </div>
+          <div class="t wh" style="padding:0">
+            <div class="li"><span class="x">Messages<small>Via a Shortcuts automation</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Messages"></button></div>
+            <div class="li"><span class="x">Calls<small>Ringing and missed, no caller name</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Calls"></button></div>
+            <div class="li"><span class="x">Mail<small>Via a Shortcuts automation</small></span><button class="tg" type="button" aria-pressed="false" aria-label="Mail"></button></div>
+            <div class="li"><span class="x">WhatsApp<small>Not possible on iPhone XR</small></span><button class="tg" type="button" aria-pressed="false" aria-label="WhatsApp" disabled></button></div>
+          </div>
+          <button class="bx yel prs" type="button">Send a test buzz</button>
+          <div class="pad"></div>
+        </div>
+        <nav class="tab" data-on="2"></nav>
+      </div>
+      <figcaption><b>6 · Alerts</b><span class="tagm">Brutal</span>Chunky toggles spring; phone icon wiggles.</figcaption>
+    </figure>
+
+    <!-- 7 Band: hybrid -->
+    <figure>
+      <div class="ph br" style="background:var(--orange)">
+        <div class="sb"><span>9:41</span><span>100%</span></div>
+        <div class="scr">
+          <div class="hd"><h2>Your band<small>Galaxy Fit3 · R390XXU0AZA3</small></h2><span class="chip"><span class="d"></span>Linked</span></div>
+          <div class="bandhero"><div class="band float"><em>82%</em></div><div class="stk" style="left:6px;bottom:24px;rotate:-6deg;background:#fff">find me</div></div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div style="font:700 15px Unbounded,sans-serif">Settings</div>
+          <div class="li"><span class="x">Always on display</span><button class="tg" type="button" aria-pressed="false" aria-label="Always on display"></button></div>
+          <div class="li"><span class="x">Raise wrist to wake</span><button class="tg" type="button" aria-pressed="true" aria-label="Raise wrist to wake"></button></div>
+          <div class="li"><span class="x">Heart rate every 10 min</span><button class="tg" type="button" aria-pressed="true" aria-label="Continuous heart rate"></button></div>
+          <div class="li"><span class="x">High heart rate alert</span><button class="tg" type="button" aria-pressed="true" aria-label="High heart rate alert"></button></div>
+        </div>
+        <nav class="tab" data-on="3" style="z-index:8"></nav>
+      </div>
+      <figcaption><b>7 · Band settings</b><span class="tagm">Hybrid</span>Brutal band on orange, glass sheet slides over.</figcaption>
+    </figure>
+  </div>
+
+  <section class="rules">
+    <h2>The Neo-Glass rules</h2>
+    <p>Each screen has one base mood. The other mood only shows up as separate elements, never inside the same box.</p>
+    <div class="cols">
+      <div class="t wh"><h3>Brutal by day</h3><div id="sw1"></div><p style="font-size:14px;margin:10px 0 0">2.5 pt ink borders, hard 4 pt shadows, ink text on every colour. Press = push into the shadow.</p></div>
+      <div class="t glassdemo"><div class="aur play"><i></i><i></i><i></i></div><h3>Glass by night</h3><div id="sw2"></div><p style="font-size:14px;margin:10px 0 0;color:var(--gl2)">Frosted panels over a drifting aurora. Sleep colours passed the colour-blind and contrast checks.</p></div>
+      <div class="t lime"><h3>Type and motion</h3><p class="u" style="font-size:34px;font-weight:800;line-height:1;margin:0 0 6px">7,812</p><p style="margin:0 0 10px;font-size:14px">Unbounded for titles and numbers, Inter for text.</p><p style="margin:0;font-size:14px">Spring pops, squishy presses, drifting aurora, one sticker per screen. iOS Reduce Motion turns it all off.</p></div>
+    </div>
+  </section>
+
+  <section class="rules">
+    <h2>Tell me what you think</h2>
+    <ol class="ask">
+      <li>v1 (calm dark) or v2 (Neo-Glass)? Or v2 with fewer stickers and ribbons?</li>
+      <li>Is the brutal/glass split per screen right? For example, should Today also be glass at night?</li>
+      <li>Too loud, just right, or go even crazier (holographic accents, 3D band, confetti on goals)?</li>
+      <li>Keep Unbounded for numbers, or something else?</li>
+    </ol>
+  </section>
+</div>
+</main>
+
+<script>
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+
+  // tab bars
+  const tabs = [
+    ['Today', '<path d="M3 11 12 4l9 7v9H3z"/>'],
+    ['Health', '<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
+    ['Alerts', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'],
+    ['Band', '<rect x="8" y="3" width="8" height="18" rx="3"/>']
+  ];
+  $$('.tab').forEach(t => {
+    t.innerHTML = tabs.map(([n, d], i) => `<span class="${i === +t.dataset.on ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">${d}</svg>${n}</span>`).join('');
+  });
+
+  // ring
+  $$('.rg').forEach(c => {
+    const len = 2 * Math.PI * c.r.baseVal.value;
+    c.style.strokeDasharray = len;
+    c.style.strokeDashoffset = len * (1 - c.dataset.p);
+    c.style.setProperty('--c', len);
+  });
+
+  // count up
+  function count() {
+    $$('[data-n]').forEach(el => {
+      const end = +el.dataset.n;
+      if (reduce) { el.textContent = fmt(end); return; }
+      const t0 = performance.now();
+      const step = t => {
+        const k = Math.min(1, (t - t0) / 1000);
+        el.textContent = fmt(end * (1 - (1 - k) ** 3));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  // heart data (sample)
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const hr = Array.from({ length: 48 }, (_, i) => {
+    const h = i / 2;
+    let base = h < 7 ? 56 : h < 9 ? 78 : h < 18 ? 74 : h < 19 ? 128 : 68;
+    if (h >= 18 && h < 19) base = 118 + rnd() * 23;
+    return { h, v: Math.round(base + (rnd() - 0.5) * 10) };
+  });
+  const hrBox = $('#hr'), hrSvg = $('svg', hrBox), hrTip = $('.tip', hrBox);
+  function drawHr() {
+    const w = hrSvg.clientWidth, h = 160, pl = 26, pb = 18, pt = 6;
+    const x = i => pl + (i / (hr.length - 1)) * (w - pl - 4);
+    const y = v => pt + (1 - (v - 40) / (150 - 40)) * (h - pt - pb);
+    const d = hr.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+    const grid = [60, 100, 140].map(v => `<line x1="${pl}" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="#111" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="0" y="${y(v) + 4}" fill="#111" font-size="10" font-weight="600">${v}</text>`).join('');
+    const xl = [[0, '12am'], [6, '6am'], [12, '12pm'], [18, '6pm']].map(([t, l]) => `<text x="${x(t * 2)}" y="${h - 3}" fill="#111" font-size="10" font-weight="600" text-anchor="middle">${l}</text>`).join('');
+    hrSvg.innerHTML = `${grid}${xl}<path d="${d}L${x(hr.length - 1)},${h - pb}L${pl},${h - pb}Z" fill="#ff8fc7" fill-opacity=".45"/><path class="line" d="${d}" fill="none" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><line id="cx" y1="${pt}" y2="${h - pb}" stroke="#111" stroke-width="1.5" visibility="hidden"/><circle id="cd" r="6" fill="#c8f03c" stroke="#111" stroke-width="2.5" visibility="hidden"/>`;
+    const line = $('.line', hrSvg), len = line.getTotalLength();
+    line.style.strokeDasharray = len;
+    line.style.setProperty('--len', len);
+    hrSvg.onpointermove = e => {
+      const r = hrSvg.getBoundingClientRect();
+      const i = Math.max(0, Math.min(hr.length - 1, Math.round(((e.clientX - r.left - pl) / (w - pl - 4)) * (hr.length - 1))));
+      const p = hr[i], cx = $('#cx', hrSvg), cd = $('#cd', hrSvg);
+      cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.setAttribute('visibility', 'visible');
+      cd.setAttribute('cx', x(i)); cd.setAttribute('cy', y(p.v)); cd.setAttribute('visibility', 'visible');
+      const hh = Math.floor(p.h);
+      hrTip.innerHTML = `<b>${p.v} bpm</b><br>${(hh % 12) || 12}:${p.h % 1 ? '30' : '00'} ${hh < 12 ? 'am' : 'pm'}`;
+      hrTip.style.left = x(i) + 'px'; hrTip.style.top = y(p.v) + 'px'; hrTip.style.opacity = 1;
+    };
+    hrSvg.onpointerleave = () => {
+      hrTip.style.opacity = 0;
+      $$('#cx,#cd', hrSvg).forEach(n => n.setAttribute('visibility', 'hidden'));
+    };
+  }
+  const hrRo = new ResizeObserver(drawHr);
+  hrRo.observe(hrSvg);
+
+  // steps bars (sample)
+  const days = [['M', 9120], ['T', 6340], ['W', 8410], ['T', 5230], ['F', 10850], ['S', 4230], ['S', 7812]];
+  const goal = 8000, max = 12000, H = 100;
+  const barsEl = $('#bars'), barTip = $('.tip', barsEl.parentElement);
+  barsEl.innerHTML = days.map(([d, v], i) => `<div data-i="${i}"><em>${v >= goal ? '✓' : ''}</em><i class="${v >= goal ? 'met' : ''}" style="height:${(v / max) * H}px;animation-delay:${i * 70}ms"></i>${d}</div>`).join('') +
+    `<span class="goal" style="bottom:${14 + 4 + (goal / max) * H}px"><b>8k goal</b></span>`;
+  const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  $$('#bars > div').forEach(col => {
+    const show = () => {
+      const v = days[col.dataset.i][1], bar = $('i', col);
+      barTip.innerHTML = `<b>${fmt(v)}</b><br>${full[col.dataset.i]}${v >= goal ? ', goal hit' : ''}`;
+      barTip.style.left = col.offsetLeft + col.offsetWidth / 2 + 'px';
+      barTip.style.top = bar.offsetTop + 6 + 'px';
+      barTip.style.opacity = 1;
+    };
+    col.onpointerenter = show; col.onclick = show;
+    col.onpointerleave = () => (barTip.style.opacity = 0);
+  });
+
+  // sleep (sample). Colours validated for colour-blind safety in this row order.
+  const stages = [['Awake', '#00a888'], ['REM', '#d28e05'], ['Light', '#e24d8b'], ['Deep', '#9887ef']];
+  const segs = [[3, 0, 6], [2, 6, 40], [3, 40, 75], [2, 75, 120], [1, 120, 140], [2, 140, 190], [3, 190, 215], [2, 215, 270], [1, 270, 295], [0, 295, 300], [2, 300, 350], [1, 350, 380], [2, 380, 410], [0, 410, 414], [1, 414, 432]];
+  const total = 432;
+  const mins = stages.map((_, s) => segs.filter(g => g[0] === s).reduce((a, g) => a + g[2] - g[1], 0));
+  $('#hyp').innerHTML = stages.map(([n, c], s) => `<span>${n}</span><div class="tr">${segs.filter(g => g[0] === s).map(g => `<i title="${n} ${g[2] - g[1]} min" style="left:${(g[1] / total) * 100}%;width:${((g[2] - g[1]) / total) * 100}%;background:${c};animation-delay:${(g[1] / total) * 0.7}s"></i>`).join('')}</div>`).join('');
+  const order = [3, 2, 1, 0];
+  $('#sstack').innerHTML = order.map(s => `<i style="flex:${mins[s]};background:${stages[s][1]}"></i>`).join('');
+  $('#sleg').innerHTML = order.map(s => `<span><i style="background:${stages[s][1]}"></i>${stages[s][0]} <b>${Math.floor(mins[s] / 60) ? Math.floor(mins[s] / 60) + 'h ' : ''}${mins[s] % 60}m</b></span>`).join('');
+
+  // swatches
+  const sw = (list) => list.map(([n, c]) => `<div class="sw"><i style="background:${c}"></i>${n}<code>${c}</code></div>`).join('');
+  $('#sw1').innerHTML = sw([['Paper', '#fff8ec'], ['Ink', '#111111'], ['Lime', '#c8f03c'], ['Pink', '#ff8fc7'], ['Blue', '#8fb2ff'], ['Yellow', '#ffd84d'], ['Orange', '#ff9f5a']]);
+  $('#sw2').innerHTML = sw([['Night', '#120d2a'], ['Aurora violet', '#6b4dff'], ['Aurora pink', '#ff4fa3'], ['Aurora teal', '#14c8b0']]);
+
+  // toggles
+  $$('.tg').forEach(b => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true')));
+
+  // replay
+  const phones = $('#phones');
+  $('#replay').addEventListener('click', () => {
+    phones.classList.remove('play');
+    void phones.offsetWidth;
+    phones.classList.add('play');
+    count();
+  });
+  count();
+}
+</script>
+</body>
+</html>

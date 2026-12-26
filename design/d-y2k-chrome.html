@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTracker D: Y2K Chrome</title>
+<meta name="claude:search" content="Design direction D for MyTracker, a personal iPhone app for a Galaxy Fit3 fitness band: a wild Y2K chrome style. Seven phone screens on black with a glowing grid floor, chrome lettering, rotating holographic borders, glitching numbers, a spinning 3D band, retro operating-system windows and acid lime, hot pink and cyan accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+:root{color-scheme:dark;--bg:#07070b;--ink:#f4f4f8;--mute:#a9abbb;--acid:#d4ff00;--pink:#ff2e93;--cyan:#00f0ff;--win:#12121a;--holo:conic-gradient(from var(--a),#ff2e93,#ffb800,#d4ff00,#00f0ff,#8a5cff,#ff2e93);--chrome:linear-gradient(180deg,#ffffff 0%,#d9dce6 30%,#6d7180 50%,#f1f2f7 64%,#a2a7b5 100%)}
+body{background:var(--bg);color:var(--ink);font-family:"Space Mono",ui-monospace,monospace;font-size:15px}
+h1,h2,.sy{font-family:Syne,sans-serif}
+.n{font-family:"Chakra Petch",sans-serif}
+.chrome{background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top{padding:40px 0 28px;display:flex;flex-wrap:wrap;gap:18px 40px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(34px,5.6vw,60px);line-height:1;margin:0 0 12px;font-weight:800;max-width:15ch;letter-spacing:-.02em}
+.top p{margin:0;max-width:58ch;color:var(--mute)}
+.hb{position:relative;border-radius:16px;padding:2px;background:var(--holo);animation:spin 4s linear infinite}
+@keyframes spin{to{--a:360deg}}
+.hb>*{border-radius:14px}
+.btn{min-height:48px;padding:10px 22px;border:0;background:#0b0b10;color:var(--acid);font:700 15px "Space Mono";width:100%}
+.note{font-size:12px;color:var(--mute);margin:0 0 24px}
+figcaption{color:var(--mute);font-size:13px}figcaption b{font:800 17px Syne;color:var(--ink)}
+/* phone */
+.ph{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px #ffffff14,0 0 50px -10px #8a5cff66}
+.floor{position:absolute;left:-50%;right:-50%;bottom:-10px;height:260px;z-index:1;background:repeating-linear-gradient(90deg,#ff2e9355 0 1.5px,transparent 1.5px 34px),repeating-linear-gradient(0deg,#ff2e9355 0 1.5px,transparent 1.5px 34px);transform:perspective(220px) rotateX(62deg);transform-origin:bottom;mask-image:linear-gradient(to top,#000 20%,transparent 85%);-webkit-mask-image:linear-gradient(to top,#000 20%,transparent 85%)}
+.spk{position:absolute;z-index:2;color:#fff;font-size:14px;opacity:.85;pointer-events:none}
+.hd h2{font-size:28px;font-weight:800;letter-spacing:-.02em;text-transform:uppercase}
+.hd small{color:var(--mute);font:400 11px "Space Mono";text-transform:none;letter-spacing:0}
+.gl small{text-shadow:none}
+.win{background:var(--win);border:1px solid #ffffff26;border-radius:14px;overflow:hidden;position:relative}
+.win .tb{display:flex;align-items:center;gap:5px;padding:5px 9px;font-size:10px;color:var(--mute);background:linear-gradient(90deg,#1d1d29,#15151e);border-bottom:1px solid #ffffff1a}
+.win .tb i{width:7px;height:7px;border-radius:50%;background:#ffffff40}
+.win .tb i:first-child{background:var(--pink)}.win .tb i:nth-child(2){background:var(--acid)}.win .tb i:nth-child(3){background:var(--cyan)}
+.win .tb span{margin-left:auto}
+.win .bd{padding:10px 11px}
+.lb{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.n{font-size:30px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.n small{font:400 11px "Space Mono";color:var(--mute)}
+.gl{text-shadow:2px 0 var(--pink),-2px 0 var(--cyan)}
+.play .gl{animation:glitch 3s steps(1) infinite}
+@keyframes glitch{0%,90%,100%{text-shadow:2px 0 var(--pink),-2px 0 var(--cyan);translate:0}92%{text-shadow:-4px 0 var(--pink),4px 0 var(--cyan);translate:2px 0}94%{text-shadow:3px 1px var(--pink),-3px -1px var(--cyan);translate:-2px 0}96%{text-shadow:-2px 0 var(--pink),2px 0 var(--cyan);translate:1px 0}}
+.mq{border:1px solid #ffffff26;background:var(--acid);color:#07070b;border-radius:10px;overflow:hidden;white-space:nowrap;font:700 11px "Space Mono";padding:5px 0}
+.mq span{display:inline-block;padding-left:8px}
+.play .mq span{animation:mq 12s linear infinite}
+@keyframes mq{to{translate:-50% 0}}
+.stk{position:absolute;z-index:6;font:800 12px Syne;color:#07070b;background:var(--holo);padding:5px 9px;border-radius:99px;rotate:8deg;white-space:nowrap;animation:spin 3s linear infinite;box-shadow:0 0 18px #ff2e9388}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:4px 9px;border-radius:99px;border:1px solid #ffffff33}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--acid);box-shadow:0 0 8px var(--acid)}
+.tab{background:#0d0d14e6;border:1px solid #ffffff22;color:var(--mute);font-family:"Space Mono";backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tab .on{color:#07070b;background:var(--acid);box-shadow:0 0 14px #d4ff0088}
+.tip{background:#07070b;color:var(--ink);border:1px solid var(--cyan);box-shadow:0 0 12px #00f0ff66}
+.tip b{font:800 13px Syne}
+#hr{--line:#00f0ff;--fill:#ff2e9322;--grid:#ffffff1c;--text:#a9abbb;--dot:#d4ff00;--dot-ring:#07070b}
+.play #hr .line{filter:drop-shadow(0 0 4px #00f0ff)}
+.bars i{border-radius:6px;background:transparent;border:1.5px solid #ffffff66}
+.bars i.met{border:0;background:linear-gradient(180deg,#d4ff00,#00f0ff);box-shadow:0 0 12px #d4ff0066}
+.bars em{color:var(--acid)}
+.bars span{color:var(--mute)}
+.goal{border-top:1.5px dashed var(--pink)}
+.goal b{background:var(--pink);color:#07070b;font-family:"Space Mono"}
+.hyp{color:var(--mute);font-size:10px}
+.hyp .tr{background:#ffffff0a}
+.hyp .tr i{box-shadow:0 0 0 1.5px var(--win)}
+.leg{color:var(--mute);font-size:11px}.leg b{color:var(--ink);font-family:"Chakra Petch"}
+.li{font-size:13px}
+.li+.li{border-top:1px solid #ffffff14}
+.li .x small{color:var(--mute);font-size:10px}
+.tg{background:#ffffff1f;border:1px solid #ffffff33}
+.tg::after{background:#fff;top:2px;left:2px}
+.tg[aria-pressed=true]{background:var(--cyan);box-shadow:0 0 12px #00f0ff88}
+.tg[aria-pressed=true]::after{background:#07070b}
+/* 3D band */
+.stage3d{position:relative;height:240px;display:grid;place-items:center;perspective:600px;z-index:3}
+.b3{position:relative;width:64px;height:116px;transform-style:preserve-3d}
+.play .b3{animation:turn 6s ease-in-out infinite alternate}
+@keyframes turn{from{transform:rotateY(-40deg) rotateX(8deg)}to{transform:rotateY(40deg) rotateX(-6deg)}}
+.b3 .face{position:absolute;inset:0;border-radius:22px;background:linear-gradient(160deg,#30303c,#050508 60%);border:2px solid #9aa0ad;display:grid;place-items:center;box-shadow:0 0 30px #8a5cff88;font:800 16px Syne;color:var(--acid);text-shadow:0 0 8px #d4ff00}
+.b3 .strap{position:absolute;left:12px;right:12px;height:60px;background:var(--chrome);opacity:.85}
+.b3 .s1{top:-56px;border-radius:14px 14px 0 0;transform:translateZ(-6px)}
+.b3 .s2{bottom:-56px;border-radius:0 0 14px 14px;transform:translateZ(-6px)}
+.ping span{position:absolute;width:110px;height:110px;border-radius:50%;border:1.5px solid var(--cyan);box-shadow:0 0 12px var(--cyan);opacity:0}
+.chk{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.chk div{display:flex;gap:9px;align-items:center}
+.chk i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:11px;border:1px solid #ffffff40;flex:none}
+.chk .ok i{background:var(--acid);color:#07070b;border:0}
+.play .tw{animation:tw 2.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.15;scale:.6}}
+section{margin:64px 0 0}
+section h2{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0 0 8px;font-weight:800;text-transform:uppercase}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:20px}
+.sw{display:flex;align-items:center;gap:10px;font-size:13px;padding:4px 0}
+.sw i{width:26px;height:26px;border-radius:7px;flex:none;border:1px solid #ffffff33}
+.sw code{margin-left:auto;font-size:11px;color:var(--mute)}
+footer{height:60px}
+@media (prefers-reduced-motion:reduce){.hb,.stk{--a:120deg}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="chrome">D · Y2K Chrome, the crazy one</h1>
+      <p>Black void, glowing grid floor, chrome letters, holographic borders that never stop turning, glitching numbers and a spinning 3D band. Every screen feels like a 2001 music player that went to the gym.</p>
+    </div>
+    <div class="hb" style="min-width:220px"><button class="btn" id="replay" type="button">&gt; replay_animations</button></div>
+  </header>
+  <p class="note">// all numbers are sample data, not from your band</p>
+
+  <div class="phones play" id="phones">
+    <!-- 1 Pairing -->
+    <figure><div class="ph">
+      <div class="floor"></div><span class="spk tw" style="top:90px;left:30px">✦</span><span class="spk tw" style="top:150px;right:34px;animation-delay:.7s">✦</span>
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Link<br>your band<small style="-webkit-text-fill-color:var(--mute)">galaxy_fit3 · SM-R390</small></h2></div>
+        <div class="stage3d ping"><span></span><span></span><span></span><div class="b3"><div class="strap s1"></div><div class="face">9:41</div><div class="strap s2"></div></div></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>pair.exe</span></div><div class="bd chk">
+          <div class="ok"><i>✓</i>band reset from its own settings</div>
+          <div class="ok"><i>✓</i>bluetooth on, band close by</div>
+          <div><i>3</i>accept pairing on both screens</div></div></div>
+        <div class="hb"><button class="btn" type="button">&gt; searching…</button></div>
+      </div>
+    </div><figcaption><b>1 · Pairing</b>3D band sways in chrome; cyan rings ping; stars twinkle.</figcaption></figure>
+
+    <!-- 2 Today -->
+    <figure><div class="ph">
+      <div class="floor" style="opacity:.6"></div>
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Today</h2><span class="chip"><i></i>82%</span></div>
+        <div class="mq" aria-hidden="true"><span>✦ STEPS 7,812 ✦ HEART 72 ✦ SLEEP 7H12 ✦ SPO2 97% ✦ STRESS LOW ✦ STEPS 7,812 ✦ HEART 72 ✦ SLEEP 7H12 ✦ SPO2 97% ✦ STRESS LOW </span></div>
+        <div class="hb pop" style="border-radius:18px"><div style="background:var(--win);padding:12px;display:flex;gap:12px;align-items:center;border-radius:16px">
+          <svg class="ring" width="92" height="92" viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#ffffff1a" stroke-width="11"/><circle class="rg" cx="46" cy="46" r="38" stroke="#d4ff00" stroke-width="11" data-p=".78" style="filter:drop-shadow(0 0 5px #d4ff00)"/></svg>
+          <div><div class="lb">steps</div><div class="n gl" data-n="7812">0</div><small style="color:var(--mute);font-size:11px">of 8,000 · 98%</small></div></div>
+          <div class="stk" style="top:-14px;right:6px">✦ 5-day streak</div></div>
+        <div class="row2">
+          <div class="win pop" style="animation-delay:.06s"><div class="tb"><i></i><i></i><i></i><span>heart</span></div><div class="bd"><div class="n" style="color:var(--pink)"><span data-n="72">0</span><small> bpm</small></div></div></div>
+          <div class="win pop" style="animation-delay:.12s"><div class="tb"><i></i><i></i><i></i><span>sleep</span></div><div class="bd"><div class="n" style="color:#c9b8ff">7h12</div></div></div>
+          <div class="win pop" style="animation-delay:.18s"><div class="tb"><i></i><i></i><i></i><span>spo2</span></div><div class="bd"><div class="n" style="color:var(--cyan)"><span data-n="97">0</span><small>%</small></div></div></div>
+          <div class="win pop" style="animation-delay:.24s"><div class="tb"><i></i><i></i><i></i><span>kcal</span></div><div class="bd"><div class="n" style="color:var(--acid)"><span data-n="412">0</span></div></div></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="0"></nav>
+    </div><figcaption><b>2 · Today</b>Holo border spins, steps glitch, ticker scrolls.</figcaption></figure>
+
+    <!-- 3 Heart -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Heart</h2><svg class="beat" width="28" height="28" viewBox="0 0 24 24" fill="#ff2e93" style="filter:drop-shadow(0 0 8px #ff2e93)"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg></div>
+        <div class="n gl" style="font-size:64px;color:var(--pink)"><span data-n="72">0</span><small style="font-size:13px"> bpm now</small></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>heart_rate.exe · today</span></div><div class="bd"><div class="chart" id="hr"><svg height="150"></svg><div class="tip"></div></div></div></div>
+        <div class="row2">
+          <div class="win"><div class="bd"><div class="lb">resting</div><div class="n">58</div></div></div>
+          <div class="win"><div class="bd"><div class="lb">max</div><div class="n" style="color:var(--acid)">141</div></div></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>3 · Heart rate</b>Neon line draws in; giant glitch number.</figcaption></figure>
+
+    <!-- 4 Sleep -->
+    <figure><div class="ph">
+      <span class="spk tw" style="top:70px;left:180px">✦</span><span class="spk tw" style="top:120px;left:40px;animation-delay:1s">✦</span><span class="spk tw" style="top:40px;left:120px;animation-delay:.5s;font-size:10px">✦</span>
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Sleep<small style="-webkit-text-fill-color:var(--mute)">11:48 pm – 7:00 am</small></h2><svg class="float" width="40" height="40" viewBox="0 0 24 24"><defs><linearGradient id="mo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#7a7f8e"/><stop offset="1" stop-color="#e9ebf2"/></linearGradient></defs><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="url(#mo)"/></svg></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>dream.log</span></div><div class="bd"><div class="n gl">7h 12m</div><small style="color:var(--mute);font-size:11px">score 84</small>
+          <div class="hyp" id="hyp" data-colors="#00a888,#d28e05,#e24d8b,#9887ef" style="margin-top:12px"></div>
+          <div style="display:flex;justify-content:space-between;font-size:9px;margin:6px 0 0 52px;color:var(--mute)"><span>12am</span><span>2</span><span>4</span><span>6</span></div></div></div>
+        <div class="win"><div class="bd"><div class="stack" id="sstack" style="margin-bottom:10px"></div><div class="leg" id="sleg"></div></div></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>4 · Sleep</b>Chrome moon, twinkling stars, stages wipe in.</figcaption></figure>
+
+    <!-- 5 Steps -->
+    <figure><div class="ph">
+      <div class="floor" style="opacity:.5"></div>
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Steps</h2><span class="chip">this week</span></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>steps.exe</span></div><div class="bd"><div class="lb">week total</div><div class="n gl"><span data-n="51992">0</span></div>
+          <div class="chart" style="margin-top:24px"><div class="bars" id="bars" data-h="100" data-base="18"></div><div class="tip"></div></div></div>
+          <div class="stk" style="top:24px;right:8px;rotate:-6deg">goal hit 4/7</div></div>
+        <div class="row2">
+          <div class="win"><div class="bd"><div class="lb">distance</div><div class="n">5.6<small> km</small></div></div></div>
+          <div class="win"><div class="bd"><div class="lb">floors</div><div class="n" style="color:var(--cyan)">9</div></div></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>5 · Steps</b>Goal days glow in acid-to-cyan.</figcaption></figure>
+
+    <!-- 6 Alerts -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Alerts</h2></div>
+        <div class="hb"><div style="background:var(--win);padding:12px;display:flex;gap:12px;align-items:center">
+          <span class="wig" style="width:44px;height:44px;border-radius:50%;background:var(--acid);display:grid;place-items:center;flex:none;box-shadow:0 0 16px #d4ff00"><svg width="20" height="20" viewBox="0 0 24 24" fill="#07070b"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .6 3.6 1 1 0 0 1-.25 1z"/></svg></span>
+          <span style="font-size:12px"><b class="sy" style="display:block;font-size:16px">Incoming call</b>band rings while MyTracker runs</span></div></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>notify.cfg</span></div>
+          <div class="li"><span class="x">Messages<small>via shortcuts automation</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Messages"></button></div>
+          <div class="li"><span class="x">Calls<small>ringing + missed, no caller name</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Calls"></button></div>
+          <div class="li"><span class="x">Mail<small>via shortcuts automation</small></span><button class="tg" type="button" aria-pressed="false" aria-label="Mail"></button></div>
+          <div class="li"><span class="x">WhatsApp<small>not possible on iPhone XR</small></span><button class="tg" type="button" aria-pressed="false" aria-label="WhatsApp" disabled></button></div></div>
+        <div class="hb"><button class="btn" type="button">&gt; send_test_buzz</button></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="2"></nav>
+    </div><figcaption><b>6 · Alerts</b>Holo call card, glowing cyan toggles.</figcaption></figure>
+
+    <!-- 7 Band -->
+    <figure><div class="ph">
+      <div class="floor"></div><span class="spk tw" style="top:110px;right:40px">✦</span>
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2 class="chrome">Your band</h2><span class="chip"><i></i>linked</span></div>
+        <div class="stage3d" style="height:200px"><div class="b3" style="scale:.85"><div class="strap s1"></div><div class="face">82%</div><div class="strap s2"></div></div></div>
+        <div class="win"><div class="tb"><i></i><i></i><i></i><span>band.cfg · R390XXU0AZA3</span></div>
+          <div class="li"><span class="x">Always on display</span><button class="tg" type="button" aria-pressed="false" aria-label="Always on display"></button></div>
+          <div class="li"><span class="x">Raise wrist to wake</span><button class="tg" type="button" aria-pressed="true" aria-label="Raise wrist to wake"></button></div>
+          <div class="li"><span class="x">Heart rate every 10 min</span><button class="tg" type="button" aria-pressed="true" aria-label="Continuous heart rate"></button></div></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="3"></nav>
+    </div><figcaption><b>7 · Band settings</b>Chrome 3D band sways over the grid.</figcaption></figure>
+  </div>
+
+  <section>
+    <h2 class="chrome">Style D rules</h2>
+    <div class="cols">
+      <div class="win"><div class="tb"><i></i><i></i><i></i><span>palette</span></div><div class="bd">
+        <div class="sw"><i style="background:#07070b"></i>Void<code>#07070b</code></div>
+        <div class="sw"><i style="background:#d4ff00"></i>Acid<code>#d4ff00</code></div>
+        <div class="sw"><i style="background:#ff2e93"></i>Hot pink<code>#ff2e93</code></div>
+        <div class="sw"><i style="background:#00f0ff"></i>Cyan<code>#00f0ff</code></div>
+        <div class="sw"><i style="background:var(--chrome)"></i>Chrome<code>titles only</code></div></div></div>
+      <div class="win"><div class="tb"><i></i><i></i><i></i><span>type</span></div><div class="bd"><p class="n gl" style="font-size:44px;margin:0">7,812</p><p style="margin:6px 0 0;color:var(--mute);font-size:13px">Syne for titles and numbers, Space Mono for everything else. Chrome only on titles, never on data.</p></div></div>
+      <div class="win"><div class="tb"><i></i><i></i><i></i><span>warning.txt</span></div><div class="bd"><p style="margin:0;color:var(--mute);font-size:13px">The loudest option: lots of motion and glow, so it uses more battery and can tire the eyes. Glitch and spin stop with Reduce Motion. Sleep colours passed the colour-blind check on black.</p></div></div>
+    </div>
+  </section>
+  <footer></footer>
+</div>
+<script src="shared/preview.js"></script>
+</body>
+</html>

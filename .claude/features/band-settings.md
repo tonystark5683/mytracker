@@ -1,0 +1,48 @@
+# Feature: Band settings
+
+Status: Planned
+Requirements: R-30, R-31, R-32, R-33, R-34
+Screens: [band](../screens/band.md)
+
+## What it does
+
+Changes the band's settings from the iPhone: brightness, always-on display, raise to wake, timeout, heart-rate monitoring, goals, find my band, and switching between watch faces already on the band.
+
+## How it works (plan)
+
+- Service 11 settings read and write (FitBridge verified on Android).
+- Service 6 for watch faces: list, select.
+- Read back after each write so the screen shows the band's real state.
+
+Protocol details: [research/02](../research/02-fit3-ble-protocol.md).
+
+## Files
+
+None yet. List every file here when it's created.
+
+| File | Role |
+|---|---|
+
+## Tests
+
+Unit tests:
+- Settings encoders and decoders
+
+Device checks (iPhone XR with the band):
+- Each setting changes on the band
+- Reading back shows the same value
+- Watch face switch works
+
+## Regression checklist
+
+Filled in when built.
+
+## Limits and known issues
+
+Can't install new watch faces or update firmware (needs Bluetooth Classic). Heart-rate monitoring and goal messages need research.
+
+## History
+
+| Date | Change | Cycle |
+|---|---|---|
+| 2026-12-26 | Planned | 0 |

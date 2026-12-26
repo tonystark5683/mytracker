@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyTracker A: Soft Pop</title>
+<meta name="claude:search" content="Design direction A for MyTracker, a personal iPhone app for a Galaxy Fit3 fitness band: a clean, modern Gen Z style called Soft Pop. Seven phone screens with big confident numbers, a violet-to-coral gradient hero card with activity rings, white cards, an iOS-style list and a floating dark tab bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+:root{color-scheme:light;--bg:#f4f4f7;--card:#fff;--ink:#0e0e12;--mute:#62636e;--line:#ececf1;--vio:#5b3df5;--coral:#e0446a;--grad:linear-gradient(135deg,#5b3df5 0%,#9b3fd8 45%,#e0446a 100%)}
+body{background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif}
+.top{padding:40px 0 28px;display:flex;flex-wrap:wrap;gap:18px 40px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,52px);line-height:1.04;letter-spacing:-.03em;margin:0 0 10px;font-weight:800;max-width:16ch}
+.top p{margin:0;max-width:58ch;color:var(--mute);font-size:17px}
+.btn{min-height:48px;padding:10px 22px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:600}
+.note{font-size:13px;color:var(--mute);margin:0 0 24px}
+figcaption{color:var(--mute)}figcaption b{color:var(--ink);letter-spacing:-.01em}
+.ph{background:var(--bg);box-shadow:0 30px 60px -30px #1b1640aa}
+.hd h2{font-size:26px;font-weight:800;letter-spacing:-.03em}
+.hd small{color:var(--mute);font-weight:500}
+.c{background:var(--card);border-radius:26px;padding:14px;box-shadow:0 1px 0 #0000000a,0 10px 24px -14px #1b164033}
+.c h3{margin:0;font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px}
+.n{font-size:30px;font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.n small{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.hero{background:var(--grad);color:#fff;border-radius:30px;padding:16px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:#ffffff1f;right:-60px;top:-70px}
+.hero h3{color:#ffffffd9}
+.hero .n small{color:#ffffffcc}
+.lbl{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600}
+.lbl b{display:block;font-size:19px;font-weight:800;letter-spacing:-.03em}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 11px;border-radius:99px;background:var(--card);box-shadow:0 4px 12px -6px #1b164033}
+.pill i{width:8px;height:8px;border-radius:50%;background:#16a34a}
+.ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tab{background:var(--ink);color:#a7a8b5;box-shadow:0 16px 30px -12px #0e0e1288}
+.tab .on{background:#fff;color:var(--ink)}
+.seg{display:flex;background:#e9e9ef;border-radius:14px;padding:3px}
+.seg button{flex:1;border:0;background:none;min-height:34px;border-radius:11px;font-size:13px;font-weight:600;color:var(--mute)}
+.seg .on{background:#fff;color:var(--ink);box-shadow:0 2px 6px -2px #0003}
+.tip{background:var(--ink);color:#fff}
+.tip b{font-size:13px}
+#hr{--line:#e0446a;--fill:#e0446a1f;--grid:#d9d9e2;--text:#62636e;--dot:#e0446a;--dot-ring:#fff}
+.bars i{border-radius:10px;background:#e4e1f7}
+.bars i.met{background:var(--vio)}
+.bars em{color:var(--vio)}
+.bars span{color:var(--mute)}
+.goal{border-top:2px dashed #b9b4e6}
+.goal b{background:var(--vio);color:#fff}
+.hyp{color:var(--mute)}
+.hyp .tr{background:#f0f0f5}
+.leg{color:var(--mute)}.leg b{color:var(--ink)}
+.list{background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 10px 24px -14px #1b164033}
+.li+.li{border-top:1px solid var(--line)}
+.li .x small{color:var(--mute)}
+.tg{background:#dcdce4}
+.tg::after{background:#fff;box-shadow:0 2px 6px #0003}
+.tg[aria-pressed=true]{background:var(--vio)}
+.cta{min-height:50px;border:0;border-radius:18px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;width:100%}
+.blob{position:relative;height:250px;display:grid;place-items:center}
+.blob::before{content:"";position:absolute;width:210px;height:210px;border-radius:50%;background:var(--grad);filter:blur(6px);opacity:.9}
+.ping span{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid #5b3df5;opacity:0}
+.band{position:relative;width:62px;height:112px;border-radius:22px;background:#0e0e12;border:3px solid #2b2b33;display:grid;place-items:center;z-index:2;color:#fff;font-weight:800;font-size:16px;box-shadow:0 20px 30px -10px #0008}
+.band::before,.band::after{content:"";position:absolute;left:13px;right:13px;height:56px;background:#1c1c22;z-index:-1}
+.band::before{top:-52px;border-radius:12px 12px 0 0}.band::after{bottom:-52px;border-radius:0 0 12px 12px}
+.chk{display:flex;flex-direction:column;gap:10px;font-size:13px;font-weight:500}
+.chk div{display:flex;gap:10px;align-items:center}
+.chk i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:#ececf3;color:var(--mute);flex:none}
+.chk .ok i{background:var(--vio);color:#fff}
+.callc{background:var(--grad);color:#fff;border-radius:24px;padding:14px;display:flex;gap:12px;align-items:center}
+.callc .bt{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+section{margin:64px 0 0}
+section h2{font-size:clamp(26px,3.5vw,36px);letter-spacing:-.03em;line-height:1.08;margin:0 0 8px;font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:20px}
+.cols .c{padding:20px}
+.sw{display:flex;align-items:center;gap:10px;font-size:14px;padding:4px 0}
+.sw i{width:26px;height:26px;border-radius:9px;flex:none}
+.sw code{margin-left:auto;font-size:12px;color:var(--mute)}
+footer{height:60px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>A · Soft Pop, clean and modern</h1>
+      <p>Big confident numbers, one bright gradient card per screen, everything else calm white. Feels like a polished 2026 iPhone app.</p>
+    </div>
+    <button class="btn" id="replay" type="button">Replay animations</button>
+  </header>
+  <p class="note">All numbers are sample data, not from your band.</p>
+
+  <div class="phones play" id="phones">
+    <!-- 1 Pairing -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Connect<br>your band<small>Galaxy Fit3 · SM-R390</small></h2></div>
+        <div class="blob ping"><span></span><span></span><span></span><div class="band float">9:41</div></div>
+        <div class="c chk">
+          <div class="ok"><i>✓</i>Band reset from its own Settings</div>
+          <div class="ok"><i>✓</i>Bluetooth on, band close by</div>
+          <div><i>3</i>Accept pairing on both screens</div>
+        </div>
+        <button class="cta" type="button">Searching…</button>
+      </div>
+    </div><figcaption><b>1 · Pairing</b>Gradient glow with pulsing rings; band floats.</figcaption></figure>
+
+    <!-- 2 Today -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Good morning<small>Friday, 26 December</small></h2><span class="pill"><i></i>82%</span></div>
+        <div class="hero pop" style="display:flex;gap:14px;align-items:center">
+          <svg class="ring" width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
+            <circle cx="56" cy="56" r="49" stroke="#ffffff33" stroke-width="10"/><circle class="rg" cx="56" cy="56" r="49" stroke="#fff" stroke-width="10" data-p=".78"/>
+            <circle cx="56" cy="56" r="36" stroke="#ffffff33" stroke-width="10"/><circle class="rg" cx="56" cy="56" r="36" stroke="#ffd9e4" stroke-width="10" data-p=".62"/>
+            <circle cx="56" cy="56" r="23" stroke="#ffffff33" stroke-width="10"/><circle class="rg" cx="56" cy="56" r="23" stroke="#c9bcff" stroke-width="10" data-p=".9"/>
+          </svg>
+          <div class="lbl"><span>Steps<b data-n="7812">0</b></span><span>Active min<b data-n="37">0</b></span><span>Sleep<b>7h 12m</b></span></div>
+        </div>
+        <div class="row2">
+          <div class="c pop" style="animation-delay:.08s"><h3><svg class="beat" width="13" height="13" viewBox="0 0 24 24" fill="#e0446a"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>Heart</h3><div class="n"><span data-n="72">0</span><small> bpm</small></div></div>
+          <div class="c pop" style="animation-delay:.14s"><h3>Blood oxygen</h3><div class="n"><span data-n="97">0</span><small>%</small></div></div>
+          <div class="c pop" style="animation-delay:.2s"><h3>Stress</h3><div class="n"><span data-n="31">0</span><small> low</small></div></div>
+          <div class="c pop" style="animation-delay:.26s"><h3>Calories</h3><div class="n"><span data-n="412">0</span><small> kcal</small></div></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="0"></nav>
+    </div><figcaption><b>2 · Today</b>Rings draw in on the gradient card; cards rise one by one.</figcaption></figure>
+
+    <!-- 3 Heart -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Heart rate<small>Resting 58 · max 141 today</small></h2></div>
+        <div class="seg"><button class="on" type="button">Day</button><button type="button">Week</button><button type="button">Month</button></div>
+        <div class="c"><div class="n" style="font-size:44px"><span data-n="72">0</span><small> bpm now</small></div>
+          <div class="chart" id="hr" style="margin-top:6px"><svg height="160"></svg><div class="tip"></div></div></div>
+        <div class="c"><h3>Zones today</h3>
+          <div class="stack" style="margin:10px 0"><i style="flex:62;background:#257de0"></i><i style="flex:28;background:#00b894"></i><i style="flex:10;background:#f47230"></i></div>
+          <div class="leg" style="grid-template-columns:repeat(3,1fr)"><span><i style="background:#257de0"></i>Rest <b>62%</b></span><span><i style="background:#00b894"></i>Light <b>28%</b></span><span><i style="background:#f47230"></i>Hard <b>10%</b></span></div></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>3 · Heart rate</b>Line draws in; drag on it for exact values.</figcaption></figure>
+
+    <!-- 4 Sleep -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Sleep<small>11:48 pm – 7:00 am</small></h2><span class="pill">Score 84</span></div>
+        <div class="hero" style="background:linear-gradient(135deg,#1f1a4d,#5b3df5)"><h3>Last night</h3><div class="n" style="font-size:40px">7h 12m</div><small style="color:#ffffffcc">22 min more than your average</small></div>
+        <div class="c"><div class="hyp" id="hyp" data-colors="#f2a600,#00b894,#f47230,#257de0"></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;margin:6px 0 0 52px;color:var(--mute)"><span>12am</span><span>2</span><span>4</span><span>6</span></div></div>
+        <div class="c"><div class="stack" id="sstack" style="margin-bottom:10px"></div><div class="leg" id="sleg"></div></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>4 · Sleep</b>Night-gradient summary; stages wipe in.</figcaption></figure>
+
+    <!-- 5 Steps -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Steps<small>This week · goal 8,000</small></h2></div>
+        <div class="c"><h3>Week total</h3><div class="n" style="font-size:38px"><span data-n="51992">0</span></div>
+          <div class="chart" style="margin-top:24px"><div class="bars" id="bars" data-h="100" data-base="18"></div><div class="tip"></div></div></div>
+        <div class="row2">
+          <div class="c"><h3>Distance</h3><div class="n">5.6<small> km</small></div></div>
+          <div class="c"><h3>Floors</h3><div class="n">9</div></div>
+        </div>
+        <div class="callc" style="padding:12px 14px"><span style="flex:1;font-size:13px"><b style="display:block;font-size:15px">Evening walk</b>32 min · 3,410 steps</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="m9 6 6 6-6 6"/></svg></div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="1"></nav>
+    </div><figcaption><b>5 · Steps</b>Violet bars for goal days, with ticks.</figcaption></figure>
+
+    <!-- 6 Alerts -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Alerts<small>What the band buzzes for</small></h2></div>
+        <div class="callc"><span class="bt wig"><svg width="20" height="20" viewBox="0 0 24 24" fill="#5b3df5"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .6 3.6 1 1 0 0 1-.25 1z"/></svg></span><span style="font-size:13px"><b style="display:block;font-size:15px">Incoming call</b>Band rings while MyTracker runs</span></div>
+        <div class="list">
+          <div class="li"><span class="x">Messages<small>Via a Shortcuts automation</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Messages"></button></div>
+          <div class="li"><span class="x">Calls<small>Ringing and missed, no caller name</small></span><button class="tg" type="button" aria-pressed="true" aria-label="Calls"></button></div>
+          <div class="li"><span class="x">Mail<small>Via a Shortcuts automation</small></span><button class="tg" type="button" aria-pressed="false" aria-label="Mail"></button></div>
+          <div class="li"><span class="x">WhatsApp<small>Not possible on iPhone XR</small></span><button class="tg" type="button" aria-pressed="false" aria-label="WhatsApp" disabled></button></div>
+        </div>
+        <button class="cta" type="button" style="background:#fff;color:var(--ink);box-shadow:0 10px 24px -14px #1b164055">Send a test buzz</button>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="2"></nav>
+    </div><figcaption><b>6 · Alerts</b>iOS-style list, springy toggles.</figcaption></figure>
+
+    <!-- 7 Band -->
+    <figure><div class="ph">
+      <div class="sb"><span>9:41</span><span>100%</span></div>
+      <div class="scr">
+        <div class="hd"><h2>Your band<small>Galaxy Fit3 · R390XXU0AZA3</small></h2><span class="pill"><i></i>Linked</span></div>
+        <div class="hero" style="height:170px;display:grid;place-items:center"><div class="band float" style="scale:.72">82%</div></div>
+        <div class="list">
+          <div class="li"><span class="x">Always on display</span><button class="tg" type="button" aria-pressed="false" aria-label="Always on display"></button></div>
+          <div class="li"><span class="x">Raise wrist to wake</span><button class="tg" type="button" aria-pressed="true" aria-label="Raise wrist to wake"></button></div>
+          <div class="li"><span class="x">Heart rate every 10 min</span><button class="tg" type="button" aria-pressed="true" aria-label="Continuous heart rate"></button></div>
+          <div class="li"><span class="x">Find my band<small>Makes it vibrate</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#62636e" stroke-width="2.5"><path d="m9 6 6 6-6 6"/></svg></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+      <nav class="tab" data-on="3"></nav>
+    </div><figcaption><b>7 · Band settings</b>Band floats on the gradient card.</figcaption></figure>
+  </div>
+
+  <section>
+    <h2>Style A rules</h2>
+    <div class="cols">
+      <div class="c"><h3 style="font-size:16px;color:var(--ink);margin-bottom:10px">Colour</h3>
+        <div class="sw"><i style="background:#f4f4f7;border:1px solid #ddd"></i>Background<code>#f4f4f7</code></div>
+        <div class="sw"><i style="background:#0e0e12"></i>Ink<code>#0e0e12</code></div>
+        <div class="sw"><i style="background:#5b3df5"></i>Violet<code>#5b3df5</code></div>
+        <div class="sw"><i style="background:#e0446a"></i>Coral<code>#e0446a</code></div>
+        <div class="sw"><i style="background:var(--grad)"></i>Hero gradient<code>violet → coral</code></div></div>
+      <div class="c"><h3 style="font-size:16px;color:var(--ink);margin-bottom:10px">Type</h3><p class="n" style="font-size:44px;margin:0">7,812</p><p style="margin:6px 0 0;color:var(--mute);font-size:14px">Geist, tight letter spacing on big numbers. Chart colours passed the colour-blind check on white; every value also has a text label.</p></div>
+      <div class="c"><h3 style="font-size:16px;color:var(--ink);margin-bottom:10px">Motion</h3><p style="margin:0;color:var(--mute);font-size:14px">Cards rise in with a soft spring, rings and lines draw in, toggles spring across. Gentle, never bouncy. Reduce Motion turns it off.</p></div>
+    </div>
+  </section>
+  <footer></footer>
+</div>
+<script src="shared/preview.js"></script>
+</body>
+</html>

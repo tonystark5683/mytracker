@@ -1,0 +1,30 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+credentials*.json
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Dependencies and builds
+node_modules/
+.expo/
+dist/
+build/
+ios/build/
+*.ipa
+*.apk
+
+# Captured band traffic can hold personal health data
+captures/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+*.log

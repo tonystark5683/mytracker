@@ -1,0 +1,26 @@
+# Decision log
+
+Newest last. Never delete an entry: add a new one that replaces it and mark the old one "Replaced by D-0NN".
+
+| ID | Date | Decision | Why | Decided by | Status |
+|---|---|---|---|---|---|
+| D-001 | 2026-12-26 | Build our own free iPhone app instead of buying Fit3 Bridge | Owner doesn't want to pay | Owner | Final |
+| D-002 | 2026-12-26 | Expo + React Native + TypeScript, like Labour-app | Owner's existing skills and setup | Owner | Final |
+| D-003 | 2026-12-26 | Bluetooth in a small Swift Expo module (CoreBluetooth); react-native-ble-plx as fallback | All working Fit3 iPhone apps are Swift; background reconnect needs native control. Owner asked for whatever suits the band best | Claude proposed, owner agreed | To confirm in Cycle 1 |
+| D-004 | 2026-12-26 | Free Apple ID; build the IPA on GitHub Actions, install with Sideloadly | Free; works from Windows | Owner | Final |
+| D-005 | 2026-12-26 | Save data to MongoDB on a **new cluster** with a Node + Express backend | Owner wants data saved and reuses Labour-app's tech. A new cluster keeps the apps separate | Owner | Final |
+| D-006 | 2026-12-26 | Version 1: health dashboard, notifications, call alerts, band settings (plus connection, time, battery) | Owner's choice | Owner | Final |
+| D-007 | 2026-12-26 | Code from reference projects may be copied, including proprietary FitBridge, because the app is personal and never released | Owner's decision. Claude recommends GPL sources first | Owner | Final |
+| D-008 | 2026-12-26 | Owner will reset the band to pair it with the iPhone | Needed for pairing per Fit3Bridge | Owner | Final |
+| D-009 | 2026-12-26 | Dark, animated design. Show an HTML preview and get approval before building screens | Owner's request | Owner | Design waiting for approval |
+| D-010 | 2026-12-26 | Project docs live in `.claude/`, one file per research topic, feature, screen and dev cycle | Owner's request, so later changes don't break finished work | Owner | Final |
+| D-011 | 2026-12-26 | Public GitHub repo `tonystark5683/mytracker`, branch `main` | Owner created it. Public means free macOS builds, and every committed file is visible | Owner | Final |
+| D-012 | 2026-12-26 | Local git identity for this repo: `tonystark5683` with GitHub's no-reply email | Keeps the owner's personal email out of a public repo | Claude | Owner said go ahead with the push; explained 2026-12-26. Change any time with `git config user.email` |
+| D-013 | 2026-12-26 | Design v2 "Neo-Glass": neobrutalism by day, glass by night, bento layout. v1 kept for comparison | Owner found v1 generic and asked for a Gen Z neobrutalism/glass hybrid | Owner asked, Claude designed | Not chosen; skill archived in `design/archive/` |
+| D-015 | 2026-12-26 | Show four design directions side by side: A Soft Pop (clean modern), B Midnight Punch (dark + brutal on Today/Steps/Alerts), C Neo-Glass (v2), D Y2K Chrome (crazy). Comparison page `design/index.html` | Owner asked for 4 designs, confirmed this set | Owner | Replaced by D-016 |
+| D-014 | 2026-12-26 | Installed `react-native-design` (project), cloned `awesome-react-native-skills` (global), wrote our own `neo-glass-genz` skill | Owner's request | Owner | Final |
+| D-016 | 2026-12-26 | Design **Midnight Pop**: Midnight Punch (B) combined with Soft Pop (A). Dark app with punch tiles on Today/Steps/Alerts and gradient hero cards; light mode in Soft Pop colours. Skill `midnight-pop` | Owner: "go with Midnight Punch and first one as well, combine both". Claude read "first one" as A | Owner | Final (owner may adjust) |
+| D-017 | 2026-12-26 | Backend like Labour-app: Express + MongoDB (Mongoose) on Render free tier, keep-awake cron, optional Upstash rate limit. New MongoDB cluster | Owner: reuse Labour-app's setup | Owner | Final |
+| D-018 | 2026-12-26 | Login with Clerk, new Clerk application | Owner's choice; replaces the single-key idea | Owner | Final |
+| D-019 | 2026-12-26 | Installed plugins superpowers, expo, unslop (project scope); superpowers telemetry turned off in `.claude/settings.json` | Owner approved | Owner | Final |
+| D-020 | 2026-12-26 | Linked 8 skills from awesome-react-native-skills into `~/.claude/skills` (junctions): core, expo, native-modules, performance, testing, e2e-testing, security, github-actions | Owner approved; the rest (i18n, brownfield, upgrading, reusables, ecosystem, github) not needed now | Owner | Final |
