@@ -4,13 +4,10 @@
 # Plan: .claude/dev-cycles/cycle-01-band-link-proof.md (task 4).
 name: iOS unsigned dev build
 
+# Builds start only when asked (D-066): Actions tab → Run workflow, or
+# `gh workflow run <file> --ref <branch>`. Most changes are JavaScript and need no build.
 on:
   workflow_dispatch:
-  push:
-    branches: [main, 'feature/**']
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/ios-unsigned.yml'
 
 concurrency:
   group: ios-unsigned-${{ github.ref }}

@@ -5,12 +5,10 @@
 # Plan: .claude/dev-cycles/cycle-04-reliability-battery.md (task 3).
 name: iOS unsigned release build
 
+# Builds start only when asked (D-066): Actions tab → Run workflow, or
+# `gh workflow run <file> --ref <branch>`. Most changes are JavaScript and need no build.
 on:
   workflow_dispatch:
-  push:
-    branches: ['feature/**']
-    paths:
-      - '.github/workflows/ios-release.yml'
 
 concurrency:
   group: ios-release-${{ github.ref }}
