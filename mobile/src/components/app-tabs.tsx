@@ -1,17 +1,20 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
-
-import { Colors } from '@/constants/theme';
+import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  // Midnight Pop: active tab in the accent (lime at night, violet by day), others muted.
+  const t = useMidnightPop();
 
   return (
     <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      backgroundColor={t.app}
+      indicatorColor={t.card2}
+      tintColor={t.accent}
+      iconColor={{ default: t.mute, selected: t.accent }}
+      labelStyle={{
+        default: { color: t.mute, fontFamily: Font.semibold },
+        selected: { color: t.text, fontFamily: Font.bold },
+      }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
