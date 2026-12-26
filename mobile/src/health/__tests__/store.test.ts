@@ -1,0 +1,69 @@
+import { SleepStage } from '../../band/protocol/sleep';
+import { migrate, saveRecords, todaySummary, type HealthRecords } from '../store';
+import { nodeDb } from './node-db';
+
+const day = Date.UTC(2026, 11, 26);
+const H = 3_600_000;
+const empty: HealthRecords = { steps: [], vitals: [], sleepEpisodes: [], sleepStages: [] };
+const step = (startMs: number, steps: number) => ({ startMs, steps, walk: steps, run: 0, meters: steps * 0.7, kcal: steps * 0.04, durationMs: 60_000 });
+const vital = (type: number, startMs: number, value: number) => ({ type, startMs, endMs: null, value, min: null, max: null, score: null, uuid: null });
+
+async function freshDb() {
+  const db = nodeDb();
+  await migrate(db);
+  return db;
+}
+
+describe('health store (expo-sqlite)', () => {
+  it('creates the tables once (migration is idempotent)', async () => {
+    const db = await freshDb();
+    await migrate(db);
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 1 });
+  });
+
+  it('sums today\'s steps, distance and calories; a resent minute replaces, never doubles', async () => {
+    const db = await freshDb();
+    await saveRecords(db, { ...empty, steps: [step(day + 9 * H, 46), step(day + 9 * H + 60_000, 64), step(day - H, 500)] }, day + 12 * H);
+    await saveRecords(db, { ...empty, steps: [step(day + 9 * H, 46)] }, day + 12 * H);
+    const t = await todaySummary(db, day, day + 24 * H);
+    expect(t.steps).toBe(110);
+    expect(t.meters).toBeCloseTo(77);
+    expect(t.kcal).toBeCloseTo(4.4);
+  });
+
+  it('latest heart rate, stress and SpO2 of the day, plus the day\'s heart-rate range', async () => {
+    const db = await freshDb();
+    await saveRecords(db, { ...empty, vitals: [
+      vital(10, day + 8 * H, 61), vital(10, day + 10 * H, 88), vital(10, day + 11 * H, 72),
+      vital(19, day + 9 * H, 30), vital(112, day + 7 * H, 97), vital(10, day - H, 50),
+    ] }, day + 12 * H);
+    const t = await todaySummary(db, day, day + 24 * H);
+    expect(t.heartRate).toEqual({ value: 72, atMs: day + 11 * H, min: 61, max: 88 });
+    expect(t.stress).toEqual({ value: 30, atMs: day + 9 * H });
+    expect(t.spo2).toEqual({ value: 97, atMs: day + 7 * H });
+  });
+
+  it('sleep that ended today, awake time subtracted with complete stages; resends counted once', async () => {
+    const db = await freshDb();
+    const night = { id: 'n', startMs: day - H, endMs: day + 7 * H, score: 80 };
+    const stages = [
+      { sleepId: 'n', startMs: night.startMs, endMs: night.startMs + H, kind: SleepStage.awake },
+      { sleepId: 'n', startMs: night.startMs + H, endMs: night.endMs, kind: SleepStage.deep },
+    ];
+    await saveRecords(db, { ...empty, sleepEpisodes: [night], sleepStages: stages }, day + 12 * H);
+    await saveRecords(db, { ...empty, sleepEpisodes: [night], sleepStages: stages }, day + 12 * H);
+    const t = await todaySummary(db, day, day + 24 * H);
+    expect(t.sleep).toEqual({ minutes: 7 * 60, score: 80, awakenings: 1 });
+  });
+
+  it('empty day: zeros for activity, null for the rest', async () => {
+    const t = await todaySummary(await freshDb(), day, day + 24 * H);
+    expect(t).toEqual({ steps: 0, meters: 0, kcal: 0, heartRate: null, stress: null, spo2: null, sleep: null, lastRecordMs: null });
+  });
+
+  it('drops impossible sleep (ends in the future)', async () => {
+    const db = await freshDb();
+    await saveRecords(db, { ...empty, sleepEpisodes: [{ id: 'x', startMs: day, endMs: day + 30 * H, score: null }] }, day + 12 * H);
+    expect((await todaySummary(db, day, day + 48 * H)).sleep).toBeNull();
+  });
+});
