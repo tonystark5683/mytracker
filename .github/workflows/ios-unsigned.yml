@@ -1,0 +1,114 @@
+# Builds an UNSIGNED iOS development build of MyTracker (dev client + Fit3Ble module).
+# The owner signs and installs the .ipa with Sideloadly and a free Apple ID (7-day signature).
+# JavaScript is not embedded: the dev client loads it from `npx expo start` on the PC.
+# Plan: .claude/dev-cycles/cycle-01-band-link-proof.md (task 4).
+name: iOS unsigned dev build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'feature/**']
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/ios-unsigned.yml'
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26-intel  # D-041: arm64 macos-26 queue was full twice on 2026-12-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Select newest Xcode (Expo SDK 58 needs Xcode 26.4+)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      # Caches kept between runs (D-043). ccache stores compiled C/C++/Obj-C files: the app's
+      # Podfile enables it through expo-build-properties (ios.ccacheEnabled). Files are re-downloaded
+      # every run, so ccache must compare file contents, not timestamps (React Native build-speed docs).
+      - name: Compiler cache (ccache)
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ios-ccache-${{ runner.os }}-${{ runner.arch }}
+          max-size: 2G
+
+      - name: CocoaPods download cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: cocoapods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: cocoapods-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Unit tests (band protocol)
+        run: npm test -- --ci
+
+      - name: Generate the iOS project (prebuild + CocoaPods)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build for device without signing
+        env:
+          CCACHE_COMPILERCHECK: content
+        run: |
+          ccache --zero-stats || true
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/MyTracker.xcworkspace \
+            -scheme MyTracker \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning: .*Fit3|BUILD (SUCCEEDED|FAILED)" xcodebuild.log || true
+          # Fail on Xcode's own exit code, and make sure the app binary itself was built.
+          test "${status:-0}" -eq 0
+          grep -q "BUILD SUCCEEDED" xcodebuild.log
+          test -f build/Build/Products/Debug-iphoneos/MyTracker.app/MyTracker
+          ccache -s || true  # hit rate: 0% on the first cached run, high on later ones
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: mobile/xcodebuild.log
+          if-no-files-found: ignore
+
+      - name: Package MyTracker-dev.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Debug-iphoneos/MyTracker.app Payload/
+          zip -qry MyTracker-dev.ipa Payload
+          ls -lh MyTracker-dev.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTracker-dev-ipa
+          path: mobile/MyTracker-dev.ipa
+          retention-days: 14

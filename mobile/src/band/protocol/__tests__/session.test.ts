@@ -1,0 +1,202 @@
+import { concat, fromHex, hex, le32 } from '../bytes';
+import { Service } from '../messages';
+import { decodeFrame, encodeMessage, Reassembler } from '../sap';
+import { type BandEvent, BandSession, type Output } from '../session';
+import { bandVectors as v } from './band-vectors';
+import { stepMessage } from './helpers';
+
+/** A fake band: frames messages the way the real one does and decodes what the phone sends. */
+function fakeBand() {
+  const handshake = new Uint8Array(105);
+  handshake[0] = 104;
+  handshake[1] = 0x14;
+  handshake[0x2c] = 0x01;
+  handshake[0x2d] = 0xf4;
+  const r = new Reassembler();
+  return {
+    handshake,
+    frames: (service: number, message: Uint8Array) => encodeMessage(service, message, 500),
+    /** Phone writes → whole messages, e.g. "oobe:01040200000005000e". */
+    read(out: Output): string[] {
+      const got: string[] = [];
+      for (const w of out.writes) {
+        if (w.length === 105) {
+          got.push(`handshake-reply:${w[1].toString(16)}`);
+          continue;
+        }
+        const m = r.push(decodeFrame(w));
+        if (m) got.push(`${Object.entries(Service).find(([, id]) => id === m.service)?.[0]}:${hex(m.message)}`);
+      }
+      return got;
+    },
+  };
+}
+
+const clock = { nowMs: () => 1_798_286_192_000, utcOffsetSeconds: () => 0 };
+const events = (out: Output, type: BandEvent['type']) => out.events.filter((e) => e.type === type);
+
+function feed(session: BandSession, frames: Uint8Array[]): Output {
+  const all: Output = { writes: [], events: [] };
+  for (const f of frames) {
+    const o = session.onNotification(f);
+    all.writes.push(...o.writes);
+    all.events.push(...o.events);
+  }
+  return all;
+}
+
+describe('BandSession: full conversation with a fake band', () => {
+  const band = fakeBand();
+  const s = new BandSession(clock);
+
+  it('answers the handshake and starts setup with WatchInfo', () => {
+    const out = s.onNotification(band.handshake);
+    expect(band.read(out)).toEqual(['handshake-reply:15', 'oobe:01040200000005000e']);
+    expect(events(out, 'handshake')).toEqual([{ type: 'handshake', transportMtu: 500 }]);
+  });
+
+  it('walks WatchInfo → DeviceStatus → InitSettings → UserAgreement', () => {
+    let out = feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    expect(events(out, 'firmware')).toEqual([{ type: 'firmware', version: 'R390XXU0AZA3' }]);
+    expect(band.read(out)).toEqual(['oobe:020100']);
+
+    out = feed(s, band.frames(1, fromHex('42010102')));
+    const [settings] = band.read(out);
+    expect(settings.startsWith('oobe:83010d00')).toBe(true);
+
+    out = feed(s, band.frames(1, fromHex('43015f02000301')));
+    expect(events(out, 'time-set')).toHaveLength(1);
+    expect(band.read(out)).toEqual(['oobe:840101']);
+  });
+
+  it('after UserAgreement: reports setup, asks battery, probes health', () => {
+    const out = feed(s, band.frames(1, Uint8Array.of(0x44)));
+    expect(events(out, 'setup-complete')).toHaveLength(1);
+    expect(band.read(out)).toEqual(['settings:02', 'health:34']);
+    expect(s.setupStage).toBe('ready');
+  });
+
+  it('reports the battery', () => {
+    const out = feed(s, band.frames(Service.settings, fromHex('42055f0600')));
+    expect(events(out, 'battery')).toEqual([{ type: 'battery', battery: { percent: 95, charging: false } }]);
+  });
+
+  it('answers the health capability requests, then requests data once', () => {
+    let out = feed(s, band.frames(Service.health, fromHex(v.gmRequest)));
+    expect(band.read(out)).toEqual([`health:${v.gmResponse}`]);
+
+    out = feed(s, band.frames(Service.health, Uint8Array.of(0xa0, 0x17, 0xe0, 0x13, 0x27)));
+    const sent = band.read(out);
+    expect(sent[0]).toBe(`health:${v.wearableCapabilityResponse}`);
+    expect(sent[1].startsWith('health:03e0')).toBe(true);
+    expect(events(out, 'health-ready')).toEqual([{ type: 'health-ready', protocol: 301 }]);
+
+    out = feed(s, band.frames(Service.health, Uint8Array.of(0xa0, 0x17, 0xe0, 0x16, 0x27)));
+    expect(band.read(out)).toHaveLength(1); // capability answered again, no second data request
+  });
+
+  it('acks the band\'s own REQUEST_DATA', () => {
+    const out = feed(s, band.frames(Service.health, fromHex(v.bandRequestData)));
+    expect(band.read(out)).toEqual([`health:${v.bandRequestDataAck}`]);
+  });
+
+  it('receives steps, acks them, and counts a resend once', () => {
+    const msg = stepMessage(0x2725, [
+      { start1990s: 1_167_000_000, steps: 46 },
+      { start1990s: 1_167_000_060, steps: 64 },
+    ]);
+    let out = feed(s, band.frames(Service.health, msg));
+    expect(band.read(out)).toEqual(['health:4202e0252704020101']);
+    expect(events(out, 'steps')).toHaveLength(1);
+
+    out = feed(s, band.frames(Service.health, msg));
+    const last = events(out, 'steps').pop() as Extract<BandEvent, { type: 'steps' }>;
+    expect(last.all.reduce((n, i) => n + i.steps, 0)).toBe(110);
+    expect(s.stepIntervals).toHaveLength(2);
+  });
+
+  it('assembles chunked health data, acks each step, then acks the sync', () => {
+    const payload = stepMessage(0x2730, [{ start1990s: 1_167_000_120, steps: 10 }]);
+    const half = Math.ceil(payload.length / 2);
+    const chunk = (flag: number, n: number, data: Uint8Array) => concat([0x3f, flag], [n, 0, 0, 0], data);
+    let out = feed(s, band.frames(Service.health, chunk(0x08, 0, payload.subarray(0, half))));
+    expect(band.read(out)).toEqual([]);
+    out = feed(s, band.frames(Service.health, chunk(0x0a, 1, payload.subarray(half))));
+    expect(band.read(out)).toEqual(['health:3e0902000000', 'health:4202e0302704020101']);
+    expect(s.stepIntervals.reduce((n, i) => n + i.steps, 0)).toBe(120);
+  });
+
+  it('reports a corrupted frame as an error instead of crashing', () => {
+    const out = s.onNotification(fromHex('0505000000000000'));
+    expect(events(out, 'error')).toHaveLength(1);
+  });
+
+  it('can resync time and battery on demand', () => {
+    expect(band.read(s.syncTime())[0].startsWith('oobe:8301')).toBe(true);
+    expect(band.read(s.requestBattery())).toEqual(['settings:02']);
+  });
+});
+
+describe('BandSession: Get steps before the health channel is ready', () => {
+  it('re-sends the health probe instead of a data request, and says why', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock);
+    s.onNotification(band.handshake);
+    feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    feed(s, band.frames(1, fromHex('42010102')));
+    feed(s, band.frames(1, fromHex('43015f02000301')));
+    band.read(feed(s, band.frames(1, Uint8Array.of(0x44)))); // setup done, first probe sent
+
+    const out = s.requestHealthData(); // the band hasn't answered the probe yet
+    expect(band.read(out)).toEqual(['health:34']);
+    expect(events(out, 'error')).toEqual([
+      { type: 'error', message: 'Health channel not ready yet; asked the band again. Try Get steps in a few seconds.' },
+    ]);
+  });
+});
+
+/** A session that has finished setup and the health capability exchange. */
+function readySession(options?: { ackAfterSave: boolean }) {
+  const band = fakeBand();
+  const s = new BandSession(clock, undefined, options);
+  s.onNotification(band.handshake);
+  feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+  feed(s, band.frames(1, fromHex('42010102')));
+  feed(s, band.frames(1, fromHex('43015f02000301')));
+  feed(s, band.frames(1, Uint8Array.of(0x44)));
+  feed(s, band.frames(Service.health, fromHex(v.gmRequest)));
+  band.read(feed(s, band.frames(Service.health, Uint8Array.of(0xa0, 0x17, 0xe0, 0x13, 0x27))));
+  return { band, s };
+}
+
+describe('BandSession: typed health records and ack after save', () => {
+  const msg = stepMessage(0x2725, [{ start1990s: 1_167_000_000, steps: 46 }]);
+
+  it('reports each SYNC_DATA as a numbered batch of typed records', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.health, msg));
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(batch.dataType).toBe(7);
+    expect(batch.steps.map((i) => i.steps)).toEqual([46]);
+    expect(batch).toMatchObject({ vitals: [], sleepEpisodes: [], sleepStages: [] });
+    expect(band.read(out)).toEqual(['health:4202e0252704020101']); // default: ack straight away
+  });
+
+  it('with ackAfterSave, holds the ack until confirmRecords(batch)', () => {
+    const { band, s } = readySession({ ackAfterSave: true });
+    const out = feed(s, band.frames(Service.health, msg));
+    expect(band.read(out)).toEqual([]);
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(band.read(s.confirmRecords(batch.batch))).toEqual(['health:4202e0252704020101']);
+    expect(band.read(s.confirmRecords(batch.batch))).toEqual([]); // only once
+  });
+
+  it('decodes heart rate records into the batch', () => {
+    const { band, s } = readySession();
+    const rec = concat([1], le32(Date.UTC(2026, 11, 26) / 1000 - 631_152_000), [32, 72]);
+    const hr = concat([0x82, 3, 0xe0, 0x31, 0x27, 10, 0], le32(rec.length), rec);
+    const out = feed(s, band.frames(Service.health, hr));
+    const [batch] = events(out, 'health-records') as Extract<BandEvent, { type: 'health-records' }>[];
+    expect(batch.vitals).toEqual([expect.objectContaining({ type: 10, value: 72, startMs: Date.UTC(2026, 11, 26) })]);
+  });
+});

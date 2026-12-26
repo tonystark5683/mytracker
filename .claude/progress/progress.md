@@ -1,41 +1,72 @@
 # Progress
 
-Updated: 2026-12-26
+Updated: 2026-12-26 (end of day). This file is the hand-over for a fresh session or after `/compact`: read it first.
+
+## Resume here
+
+- **Exactly where we stopped (2026-12-26, evening):** **Cycle 1 task 6 PASSED on the iPhone XR.** MyTracker (dev build, Sideloadly, owner's Apple ID) connects to the band, pairs, handshakes (MTU 500), sets time (owner confirmed), battery matches, and steps match: **app 120 = band 120**. Details in the Cycle 1 file, "Task 6". Setup snags BUG-002 (forget band on iPhone after reset) and BUG-003 (type `http://` in the launcher) are logged and in the install guide.
+- Dev server for the dev build: `npx expo start --dev-client --lan` in `mobile/`, iPhone launcher URL `http://192.168.1.4:8081`. The app's signature expires 7 days after install (2027-01-02): re-install with Sideloadly.
+- **Task 7 in progress:** code review found 6 bugs (BUG-004), all fixed in code; security review clean. Owner decisions D-031..D-034: `learning.html` local (gitignored), direct merge to `main` (no PR), fix bugs before merging, keep "(F7B1)"/step details, no history rewrite.
+- **Cycle 1 DONE 2026-12-26:** re-test passed on the iPhone with the combined build (Bluetooth-off → disconnected, reconnect without pairing, steps match, every health batch saved then acked, first heart-rate data decoded). Next: the owner raises the PR `feature/health-today` → `main` and merges it. Then continue Cycle 2: task 4 Today screen. Builds now use `macos-26-intel` with ccache + CocoaPods caches (D-041, D-043).
+- **Cycle 2 approved** (owner chose to move on while the build waits): [dev-cycles/cycle-02-health-and-today.md](../dev-cycles/cycle-02-health-and-today.md). D-035 Health data + Today; D-036 expo-sqlite; D-037 all metrics (steps+distance+kcal, HR, sleep+stages, stress, SpO2); D-038 react-native-svg rings; D-039 sync on open + pull-to-refresh. Record layouts in research/02 "Health record layouts". Branch `feature/health-today` from `feature/band-link-proof` (rebase onto `main` after Cycle 1 merges). Tasks 1–3 done and committed locally on `feature/health-today` (f37ab2b decoders, 9fbf71d typed batches + ackAfterSave, 83216ce store, 9211f3d save-then-ack wiring + shared BandProvider). 66 tests. Not pushed (a push starts a build). Combined build run **51963966325** (macos-26-intel) in progress: when green, download IPA, owner reinstalls, re-tests (Cycle 1 checklist; saving now also active). Next: task 4 Today screen (midnight-pop skill, design/e-midnight-pop.html screen 2). **Caching (D-043) committed locally as 75ae68d: push it only AFTER run 51963966325 finishes** (a push to the same branch cancels the running build); the first cached build fills the caches, later ones are faster. learning.html: new section `#builds` (9b) + glossary terms + prompts 63–67. Owner will raise the PR from `feature/health-today` to `main` and merge it themselves (recommended after the iPhone re-test). Owner to wear the band overnight with HR + sleep tracking on, for task 0 capture.
+- learning.html is shared with another session that redesigned it: never delete or replace its text; add new items with `<span class="new-tag">Added</span>`; decisions go in table `#dec-t` too.
+- Not committed: the raw protocol logs the owner pasted (they contain the band serial and an account-style id).
 
 ## Now
 
-- **Cycle 0** (research and setup), almost done.
-- Design chosen: **Midnight Pop** (`design/e-midnight-pop.html`, skill `midnight-pop`).
-- Setup committed and pushed to GitHub.
-- **Mobile app created** (`mobile/`, Expo SDK 58) with Clerk sign-in (email code or Google) in Midnight Pop style. Sign-in **works on the owner's iPhone XR** (Expo Go, 2026-12-26).
-- No app code yet.
-
-## Done
-
-- 2026-12-26: Researched iPhone options for the Fit3; owner chose to build a free app ([research/01](../research/01-fit3-on-iphone-options.md)).
-- 2026-12-26: Collected the band's Bluetooth protocol from 5 open projects ([research/02](../research/02-fit3-ble-protocol.md)).
-- 2026-12-26: Checked licences of reference projects ([research/03](../research/03-open-source-references.md)).
-- 2026-12-26: Researched Claude Code skills; installed `ui-ux-pro-max` ([research/04](../research/04-claude-code-skills.md)).
-- 2026-12-26: Researched free Apple ID installation ([research/05](../research/05-install-with-free-apple-id.md)).
-- 2026-12-26: Owner answered stack, install, features, backend questions (decisions D-001 to D-011).
-- 2026-12-26: Created git repo locally, remote `tonystark5683/mytracker`. Nothing committed or pushed yet.
-- 2026-12-26: Wrote the design preview (7 screens) and these docs. Added hooks for secrets and session context.
-- 2026-12-26: Owner found v1 generic. Researched Gen Z styles ([research/06](../research/06-genz-design-styles.md)), wrote our `neo-glass-genz` skill, made design v2. Installed `react-native-design`; cloned `awesome-react-native-skills`.
-- 2026-12-26: Built designs A (Soft Pop), B (Midnight Punch) and D (Y2K Chrome) with shared `design/shared/` code, plus comparison page `design/index.html`. v2 is now design C.
-- 2026-12-26: Owner chose B + A combined: built **Midnight Pop** (`design/e-midnight-pop.html`) with dark and light modes; wrote `midnight-pop` skill; archived Neo-Glass skill.
-- 2026-12-26: Installed superpowers, expo, unslop plugins; linked 8 React Native skills; decided Render + MongoDB + Clerk like Labour-app (D-016 to D-020).
-- 2026-12-26: Owner created a MongoDB cluster (URL in root `.env`, gitignored) and a Clerk app `tracker-fit-band`. Installed the Clerk plugin; created `mobile/` with `clerk init`; set Clerk to email code + Google (D-021, D-022); built sign-in screen, route guards and placeholder home. Typecheck, lint and `clerk doctor` pass.
-- 2026-12-26: Expo now needs the same Expo account signed in on Expo Go and the PC (`npx expo login`). Fixed BUG-001 (missing expo-secure-store). Owner signed in successfully on the iPhone XR.
+- **Cycle 1 in progress** on branch `feature/band-link-proof` (plan: [dev-cycles/cycle-01-band-link-proof.md](../dev-cycles/cycle-01-band-link-proof.md), approved D-024).
+  - Task 0 ✅ PC test against the real band: handshake, firmware R390XXU0AZA3, time sync, battery 95%, health exchange, **110 steps read = band's own count**.
+  - Task 1 ✅ Protocol core in TypeScript, `mobile/src/band/protocol/`, **41 Jest tests pass**. Committed `b831263` (pushed).
+  - Task 2 ✅ Swift Bluetooth module `mobile/modules/fit3-ble` (transport only; written by hand because `create-expo-module` hung on Windows, D-028). Not compiled yet (needs the Mac build).
+  - Task 3 ✅ `app.json`: bundle ID `com.tonystark5683.mytracker`, Bluetooth text, `bluetooth-central`, Clerk plugin with `appleSignIn: false` (D-029), `expo-dev-client`. Introspect shows no entitlements.
+  - Task 4 ✅ `.github/workflows/ios-unsigned.yml`, pushed; **first run succeeded** (Xcode 26.6, Fit3Ble compiled with 0 warnings). IPA downloaded to `C:\Users\Procastinator\Desktop\MyTracker-build\MyTracker-dev.ipa`. `gh` installed and signed in as the owner (full path `"C:\Program Files\GitHub CLI\gh.exe"` until VS Code restarts).
+  - Task 5 ✅ in code: `src/band/band-link.ts` (`useBandLink`: Fit3Ble events ↔ BandSession, ordered writes) + Band lab screen `src/app/(home)/band-lab.tsx` (second tab "Band", replaced Explore). tsc, lint, iOS JS bundle pass. Committed `87d745f` (**not pushed yet**; JS only, no rebuild needed).
+  - Owner guide written: [guides/install-on-iphone.md](../guides/install-on-iphone.md) (iTunes+iCloud from apple.com, Sideloadly, remove band from Windows + reset, Developer Mode, trust).
+  - **Task 6 ✅ passed 2026-12-26** (steps 120 = 120). Earlier notes: owner installs with Sideloadly (**PC ready, checked 2026-12-26:** iTunes 12.13.12.3 and iCloud 7.21 (apple.com versions, via winget), Apple Mobile Device Service 20.0.1.47 running (installed separately: winget's silent iTunes skipped it), Sideloadly installed by owner from sideloadly.io (winget's copy failed its checksum)). Before: remove band from Windows Bluetooth + reset band; check Clerk Native API. Dev server for the dev build: `npx expo start --dev-client --lan` (an Expo Go-mode server `--go` may still be running from earlier; stop it first).
+  - Then task 7 (review, docs, commit/push when owner says). Branch `feature/band-link-proof` is pushed up to `a78fe36`; `87d745f` (task 5) and the learning/hook updates are local only.
+- `main` has: research, docs, design system, mobile app with Clerk sign-in (works on owner's iPhone XR in Expo Go). Last pushed commit on main: `92963c6`.
 
 ## Next
 
-1. Optional: finish the sign-in device checklist (stay signed in after restart, Google) in `features/auth.md`.
-2. Start Cycle 1: prove we can build, install and talk to the band ([planning/roadmap.md](../planning/roadmap.md)).
+1. Guide the owner through the install and the first Band lab test; record results in the cycle file.
+2. Commit task 5 (band-link + Band lab) after the build result; it doesn't need a new native build (JS only).
+3. Write the owner's Sideloadly install guide (iTunes + iCloud from apple.com, Sideloadly, Apple ID, Developer Mode, trust developer).
 
 ## Open questions for the owner
 
 1. Small design tweaks to Midnight Pop, if any.
 2. The root `.env` (MongoDB URL) moves to `backend/.env` when the backend is created; `CLERK_SECRET_KEY` moves from `mobile/.env.local` to `backend/.env` too.
+3. Clerk dashboard → Native applications → Native API may need turning on for the dev build (check in task 3).
+
+## How we work (owner's standing instructions)
+
+- **Ask before assuming**: give options with a recommendation, wait for the answer. Record answers in `planning/decisions.md` (latest D-027).
+- Plan → owner approves → build. Docs change with the code: feature/screen docs, this file, the cycle file, decisions, bug log.
+- **Keep this file and the cycle file current**, so everything survives a compact.
+- **Keep `learning.html` updated** with new decisions (pros/cons), lessons, problems and fixes, and every owner prompt (verbatim).
+- Commit/push only when the owner says. Never commit secrets, `.env*`, `captures/` (personal health data, band address), `.venv/`, the owner's root `.vscode/`.
+- Public repo: test vectors must not contain the band's Bluetooth address, step counts or time zone.
+- Commit attribution line: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+
+## Environment facts (PC: Windows 11)
+
+- **Node 22.24.0** via nvm-windows (`nvm use 22.24.0`); Expo SDK 58 needs Node ≥ 22.13. Python 3.11.4. Git identity in repo: `tonystark5683` / `tonystark5683@users.noreply.github.com`. No `gh` CLI.
+- **Expo**: owner signed in on PC (`npx expo login`) and in Expo Go (required to open projects). Dev server: `cd mobile && npx expo start --lan`; Expo Go has no manual-URL box, so open with a QR of `exp://<PC-IP>:8081` (PC IP was 192.168.1.4) scanned by the iPhone Camera. A QR PNG was made with `npx qrcode`.
+- **Clerk**: app `tracker-fit-band` (`app_3O0WAmTEV7Yp2qU7tSaeLVzEQSg`), dev instance only. Clerk CLI logged in as the owner, telemetry off. Instance set to email code + Google, no password, no phone (D-021). Keys in `mobile/.env.local` (gitignored; never read it).
+- **Band**: Galaxy Fit3 "Galaxy Fit3 (F7B1)", firmware R390XXU0AZA3, health protocol 301. **Currently paired with this Windows PC.** It requires bonding ("Insufficient Authentication" without it). Before pairing with the iPhone, the owner must remove it in Windows Bluetooth settings (and probably reset the band).
+- PC test tool: `tools/fit3-pc` (venv `.venv` with bleak 3.1.0). Run: `.venv\Scripts\python fit3_pc_test.py` (scans), or add `--address <band address>`; the address is printed by the scan and in `captures/` logs. Keep it out of tracked files. Logs in `captures/`.
+- Plugins (project): superpowers (telemetry off), expo, unslop, clerk. Skills: midnight-pop (our design system), ui-ux-pro-max, react-native-design, 8 linked React Native skills. Expo MCP and Clerk MCP need `/mcp` sign-in (optional).
+- `create-expo-module` hangs on this PC (Windows) at "Creating the module from template files"; write modules by hand from the template (`npm pack expo-module-template`).
+- `expo prebuild --platform ios` is refused on Windows; use `npx expo config --type introspect` to check Info.plist/entitlements.
+
+## Done
+
+- 2026-12-26: Research: iPhone options ([research/01](../research/01-fit3-on-iphone-options.md)), protocol ([02](../research/02-fit3-ble-protocol.md), now with verified facts), licences ([03](../research/03-open-source-references.md)), Claude skills ([04](../research/04-claude-code-skills.md)), free Apple ID install ([05](../research/05-install-with-free-apple-id.md)), Gen Z design ([06](../research/06-genz-design-styles.md)).
+- 2026-12-26: Docs system in `.claude/`, hooks (secrets guard, session context), commands `/start-feature` `/log-bug` `/wrap-up`.
+- 2026-12-26: Designs v1, A, B, C (Neo-Glass), D (Y2K), comparison `design/index.html`; owner chose **Midnight Pop** = B + A (`design/e-midnight-pop.html`, skill `midnight-pop`).
+- 2026-12-26: Plugins and skills installed; stack decided: Expo + Clerk + Express/MongoDB on Render (D-016…D-020). MongoDB cluster created by owner (URL in root `.env`).
+- 2026-12-26: `mobile/` created by `clerk init` (Expo SDK 58, RN 0.88, `@clerk/expo` 4.18). Sign-in screen (email code / Google), route guards, placeholder home, Midnight Pop components. BUG-001 fixed (expo-secure-store). Sign-in verified on iPhone XR. Pushed to `main` (`92963c6`).
+- 2026-12-26: Cycle 1 planned and approved; tasks 0–1 done and committed on the branch (`b831263`).
 
 ## Blockers
 
@@ -43,6 +74,7 @@ None.
 
 ## Risks to watch
 
-- Health data over Bluetooth is unproven on iPhone. Cycle 1 tests it first.
-- iPhone stops background work when the app is force-quit.
-- Free Apple ID: the app expires every 7 days.
+- iPhone pairing flow for the band is untested (iOS should show a system pairing prompt).
+- Free Apple ID: app expires every 7 days; 3-app limit; `bluetooth-central` background mode with a free team unconfirmed.
+- GitHub macOS build may need several tries (Xcode version, pods, Clerk native parts).
+- JavaScript pauses in the background (fine for Cycle 1, revisit for background sync).

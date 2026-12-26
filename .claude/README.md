@@ -12,6 +12,7 @@ Everything Claude Code needs to understand this project lives here, so a new ses
 | [features/](features/) | One file per feature: what it does, how it works, files, tests, regression checks | Whenever that feature's code changes |
 | [screens/](screens/) | One file per screen: layout, states, animations, data used | Whenever that screen changes |
 | [bugs/](bugs/) | Bug log: symptom, cause, fix, the test that guards it | Every bug, when found and when fixed |
+| [guides/](guides/) | Step-by-step guides for the owner (install on iPhone) | When a manual process changes |
 | [commands/](commands/) | Our slash commands: `/start-feature`, `/log-bug`, `/wrap-up` | When the workflow changes |
 | [hooks/](hooks/) | Scripts that `settings.json` runs automatically | With care, after testing them |
 | [skills/](skills/) | Installed project skills (`ui-ux-pro-max`) | Via the skills installer only |

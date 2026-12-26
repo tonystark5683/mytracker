@@ -1,0 +1,165 @@
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { PopHero } from '@/components/ui/pop-hero';
+import { PunchButton } from '@/components/ui/punch-button';
+import { useBand } from '@/band/band-link';
+import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
+
+/**
+ * Band lab: Cycle 1 debug screen to prove the iPhone can talk to the band.
+ * Scan → connect → handshake/setup → battery, time, steps, with a live protocol log.
+ * Screen doc: .claude/screens/band-lab.md
+ */
+export default function BandLabScreen() {
+  const t = useMidnightPop();
+  const band = useBand();
+  const s = band.state;
+  const connected = s.connection === 'ready';
+
+  const status = !s.available
+    ? 'Needs the MyTracker build'
+    : s.connection === 'ready'
+      ? s.setup === 'ready' ? 'Connected and set up' : 'Connected, setting up…'
+      : s.connection === 'connecting' || s.connection === 'connected' ? 'Connecting… accept pairing if asked'
+        : s.connection === 'failed' ? 'Connection failed'
+          : s.connection === 'disconnected' ? 'Disconnected'
+            : s.bluetooth === 'poweredOff' ? 'Bluetooth is off'
+              : s.bluetooth === 'unauthorized' ? 'Bluetooth permission needed'
+                : 'Not connected';
+
+  const card = [styles.card, { backgroundColor: t.card, borderColor: t.line }];
+  const label = [styles.label, { color: t.mute }];
+  const value = [styles.value, { color: t.text }];
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: t.app }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.title, { color: t.text }]}>Band lab</Text>
+
+        <PopHero>
+          <Text style={styles.heroLabel}>Galaxy Fit3</Text>
+          <Text style={styles.heroTitle}>{status}</Text>
+          {s.message ? <Text style={styles.heroBody}>{s.message}</Text> : null}
+          {s.available ? null : (
+            <Text style={styles.heroBody}>
+              {"Expo Go can't use Bluetooth. Install the MyTracker development build with Sideloadly."}
+            </Text>
+          )}
+        </PopHero>
+
+        {s.available && !connected ? (
+          <View style={styles.block}>
+            <PunchButton
+              label={s.scanning ? 'Scanning… tap to stop' : 'Scan for my band'}
+              onPress={s.scanning ? band.stopScan : band.scan}
+            />
+            {s.devices.map((d) => (
+              <Pressable
+                key={d.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Connect to ${d.name}`}
+                onPress={() => band.connect(d.id)}
+                style={({ pressed }) => [card, styles.deviceRow, pressed && styles.pressed]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.deviceName, { color: t.text }]}>{d.name}</Text>
+                  <Text style={label}>{d.connected ? 'Already connected to iPhone' : `Signal ${d.rssi} dBm`}</Text>
+                </View>
+                <Text style={[styles.link, { color: t.accent }]}>Connect</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {connected ? (
+          <>
+            <View style={styles.grid}>
+              <View style={card}>
+                <Text style={label}>Battery</Text>
+                <Text style={value}>{s.battery ? `${s.battery.percent}%${s.battery.charging ? ' ⚡' : ''}` : '—'}</Text>
+              </View>
+              <View style={card}>
+                <Text style={label}>Steps today</Text>
+                <Text style={value}>{s.stepsToday ?? '—'}</Text>
+              </View>
+              <View style={card}>
+                <Text style={label}>Firmware</Text>
+                <Text style={[styles.small, { color: t.text }]}>{s.firmware ?? '—'}</Text>
+              </View>
+              <View style={card}>
+                <Text style={label}>Health</Text>
+                <Text style={[styles.small, { color: t.text }]}>{s.healthReady ? 'Ready' : s.setup === 'ready' ? 'Starting…' : 'Waiting'}</Text>
+              </View>
+            </View>
+            <View style={styles.block}>
+              <PunchButton label="Get steps" onPress={band.readSteps} />
+              <View style={styles.row}>
+                <SmallButton label="Set time" onPress={band.syncTime} />
+                <SmallButton label="Battery" onPress={band.readBattery} />
+                <SmallButton label="Disconnect" onPress={band.disconnect} />
+              </View>
+            </View>
+          </>
+        ) : null}
+
+        <View style={card}>
+          <View style={styles.logHeader}>
+            <Text style={[styles.cardTitle, { color: t.text }]}>Protocol log</Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => Share.share({ message: band.logText() }).catch(() => {})}>
+              <Text style={[styles.link, { color: t.accent }]}>Share</Text>
+            </Pressable>
+          </View>
+          {s.log.length === 0 ? (
+            <Text style={label}>Nothing yet.</Text>
+          ) : (
+            s.log.slice(-60).map((l, i) => (
+              <Text key={`${l.at}-${i}`} style={[styles.log, { color: t.mute }]} selectable>
+                {l.text}
+              </Text>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useMidnightPop();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.small_btn, { backgroundColor: t.card, borderColor: t.line }, pressed && styles.pressed]}>
+      <Text style={[styles.smallBtnText, { color: t.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 20, gap: 16, paddingBottom: 120 },
+  title: { fontFamily: Font.extrabold, fontSize: 30, letterSpacing: -1.1 },
+  heroLabel: { fontFamily: Font.semibold, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
+  heroTitle: { fontFamily: Font.extrabold, fontSize: 24, letterSpacing: -0.8, color: '#fff', marginTop: 6 },
+  heroBody: { fontFamily: Font.medium, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.9)', marginTop: 8 },
+  block: { gap: 12 },
+  card: { borderRadius: Radius.calm, borderWidth: 1, padding: 14, flexGrow: 1, flexBasis: '45%' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  label: { fontFamily: Font.semibold, fontSize: 12 },
+  value: { fontFamily: Font.extrabold, fontSize: 28, letterSpacing: -1, marginTop: 4 },
+  small: { fontFamily: Font.bold, fontSize: 14, marginTop: 6 },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
+  deviceName: { fontFamily: Font.bold, fontSize: 16 },
+  link: { fontFamily: Font.bold, fontSize: 15 },
+  row: { flexDirection: 'row', gap: 10 },
+  small_btn: { flex: 1, minHeight: 46, borderRadius: Radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  smallBtnText: { fontFamily: Font.bold, fontSize: 14 },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
+  cardTitle: { fontFamily: Font.bold, fontSize: 16 },
+  logHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  log: { fontFamily: 'Menlo', fontSize: 11, lineHeight: 15 },
+});

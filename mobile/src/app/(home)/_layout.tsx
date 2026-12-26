@@ -1,7 +1,11 @@
 import { useAuth } from '@clerk/expo';
 import { Redirect } from 'expo-router';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import type { ReactNode } from 'react';
 
 import AppTabs from '@/components/app-tabs';
+import { BandProvider } from '@/band/band-link';
+import { DB_NAME, migrate } from '@/health/store';
 
 /** Signed-in area. Signed-out users are sent to sign-in. */
 export default function HomeLayout() {
@@ -11,5 +15,16 @@ export default function HomeLayout() {
   if (!isLoaded) return null;
   if (!isSignedIn) return <Redirect href="/sign-in" />;
 
-  return <AppTabs />;
+  return (
+    <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
+      <BandWithStore>
+        <AppTabs />
+      </BandWithStore>
+    </SQLiteProvider>
+  );
+}
+
+/** The band connection saves health data to the phone's database before acking the band. */
+function BandWithStore({ children }: { children: ReactNode }) {
+  return <BandProvider db={useSQLiteContext()}>{children}</BandProvider>;
 }

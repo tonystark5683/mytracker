@@ -28,3 +28,13 @@ captures/
 .DS_Store
 Thumbs.db
 *.log
+
+# Python virtual environments
+.venv/
+__pycache__/
+
+# Crash dumps from Git Bash tools
+*.stackdump
+
+# Owner's personal learning journal (contains all prompts), kept local
+learning.html
