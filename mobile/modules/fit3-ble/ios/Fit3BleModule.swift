@@ -6,11 +6,43 @@ import ExpoModulesCore
 /// Bytes cross the bridge as lowercase hex strings (frames are at most ~500 bytes).
 public class Fit3BleModule: Module {
   private lazy var link = Fit3Link(module: self)
+  private lazy var calls = Fit3CallMonitor { [weak self] event in self?.sendEvent("onCall", ["event": event]) }
+  private let keepAlive = Fit3KeepAlive()
+  /// Shortcuts requests that arrived before JavaScript was listening (drained by takeShortcuts()).
+  private var pendingShortcuts: [[String: String]] = []
+  private var shortcutObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("Fit3Ble")
 
-    Events("onBluetooth", "onDevice", "onConnection", "onData")
+    Events("onBluetooth", "onDevice", "onConnection", "onData", "onCall", "onShortcut")
+
+    OnCreate {
+      self.shortcutObserver = NotificationCenter.default.addObserver(forName: fit3SendToBandNotification, object: nil, queue: .main) { [weak self] note in
+        guard let self = self else { return }
+        let info = note.userInfo as? [String: String] ?? [:]
+        self.pendingShortcuts.append(info)
+        if self.pendingShortcuts.count > 20 { self.pendingShortcuts.removeFirst() }
+        self.sendEvent("onShortcut", info)
+      }
+    }
+
+    /// Call alerts on/off (CallKit observer; only while the app runs).
+    Function("setCallAlerts") { (on: Bool) in
+      DispatchQueue.main.async { self.calls.enabled = on }
+    }
+
+    /// Silent-audio keep-alive on/off (D-064).
+    Function("setKeepAlive") { (on: Bool) in
+      DispatchQueue.main.async { on ? self.keepAlive.start() : self.keepAlive.stop() }
+    }
+
+    /// Shortcuts requests received so far; clears them (JS sends each to the band once).
+    Function("takeShortcuts") { () -> [[String: String]] in
+      let all = self.pendingShortcuts
+      self.pendingShortcuts = []
+      return all
+    }
 
     AsyncFunction("bluetoothState") { () -> String in
       self.link.bluetoothState()
@@ -38,6 +70,8 @@ public class Fit3BleModule: Module {
 
     OnDestroy {
       self.link.disconnect()
+      self.keepAlive.stop()
+      if let o = self.shortcutObserver { NotificationCenter.default.removeObserver(o) }
     }
   }
 
@@ -75,7 +109,8 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   // The manager (and the iOS Bluetooth permission prompt) is created on first use.
   private func central() -> CBCentralManager {
     if let m = manager { return m }
-    let m = CBCentralManager(delegate: self, queue: queue)
+    // A restore identifier lets iOS relaunch the app for the band after it was closed in the background.
+    let m = CBCentralManager(delegate: self, queue: queue, options: [CBCentralManagerOptionRestoreIdentifierKey: "MyTrackerFit3Central"])
     manager = m
     return m
   }
@@ -151,6 +186,16 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       emit("onDevice", ["id": p.identifier.uuidString, "name": p.name ?? "Galaxy Fit3", "rssi": 0, "connected": true])
     }
     m.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+  }
+
+  /// iOS relaunched the app for the band (state restoration). The band only sends its handshake on a
+  /// new connection, so drop the restored link; the app's auto-reconnect (D-046) connects again.
+  func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+    guard let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] else { return }
+    for p in restored {
+      seen[p.identifier] = p
+      if p.state == .connected || p.state == .connecting { central.cancelPeripheralConnection(p) }
+    }
   }
 
   func centralManagerDidUpdateState(_ central: CBCentralManager) {

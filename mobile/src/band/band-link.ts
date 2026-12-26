@@ -6,7 +6,7 @@
 import { createContext, createElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import Fit3Ble, { type BluetoothState, type ConnectionEvent, type Fit3Device } from '../../modules/fit3-ble';
+import Fit3Ble, { type BluetoothState, type ConnectionEvent, type Fit3Device, type ShortcutRequest } from '../../modules/fit3-ble';
 import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
@@ -290,6 +290,65 @@ export function useBandLink(db: HealthDb | null = null) {
     return () => subs.forEach((sub) => sub.remove());
   }, [addLog, apply, patch, db, countMessage]);
 
+  // Alerts (Cycle 5): calls from CallKit and "Send to band" Shortcuts requests go to the band.
+  useEffect(() => {
+    const ble = Fit3Ble;
+    if (!ble) return;
+    const toBand = (r: ShortcutRequest) => {
+      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
+      const s = session.current;
+      if (!s) return addLog('shortcut not sent: band not connected');
+      addLog(`shortcut → band: ${kind.appName}`);
+      apply(s.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
+    };
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const subs = [
+      ble.addListener('onShortcut', () => {
+        // Take from the native queue so nothing is sent twice.
+        for (const r of ble.takeShortcuts()) toBand(r);
+      }),
+      ble.addListener('onCall', ({ event }) => {
+        const s = session.current;
+        addLog(`call: ${event}`);
+        if (!s) return;
+        if (event === 'ringing') apply(s.callRinging());
+        else if (event === 'answered') {
+          apply(s.callAnswered());
+          timers.push(setTimeout(() => s === session.current && apply(s.callEnded()), 2_000));
+        } else if (event === 'ended') apply(s.callEnded());
+        else if (event === 'missed') {
+          apply(s.callEnded());
+          timers.push(setTimeout(() => s === session.current && apply(s.callMissed()), 2_000));
+        }
+      }),
+    ];
+    return () => {
+      subs.forEach((sub) => sub.remove());
+      timers.forEach(clearTimeout);
+    };
+  }, [addLog, apply]);
+
+  // Requests that arrived before the band was ready are sent once health/setup is ready.
+  const healthReadyFlag = state.healthReady;
+  useEffect(() => {
+    if (!healthReadyFlag || !Fit3Ble) return;
+    for (const r of Fit3Ble.takeShortcuts()) {
+      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
+      session.current && apply(session.current.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
+    }
+  }, [healthReadyFlag, apply]);
+
+  // Apply the alert switches saved in Settings when the app starts.
+  useEffect(() => {
+    if (!db || !Fit3Ble) return;
+    Promise.all([getSetting(db, 'alerts.calls'), getSetting(db, 'alerts.keepAlive')])
+      .then(([calls, keep]) => {
+        Fit3Ble?.setCallAlerts(calls !== '0');
+        Fit3Ble?.setKeepAlive(keep === '1');
+      })
+      .catch(() => {});
+  }, [db]);
+
   // Load the remembered band once.
   useEffect(() => {
     if (!db) return;
@@ -389,6 +448,15 @@ export function useBandLink(db: HealthDb | null = null) {
     testBuzz: () => {
       if (!session.current) return addLog('test not sent: band not connected');
       apply(session.current.sendNotification({ ...BandApp.test, title: 'MyTracker', body: 'Test from your iPhone' }));
+    },
+    /** Settings switches: store and apply (D-064). */
+    setCallAlerts: (on: boolean) => {
+      Fit3Ble?.setCallAlerts(on);
+      if (db) setSetting(db, 'alerts.calls', on ? '1' : '0').catch(() => {});
+    },
+    setKeepAlive: (on: boolean) => {
+      Fit3Ble?.setKeepAlive(on);
+      if (db) setSetting(db, 'alerts.keepAlive', on ? '1' : '0').catch(() => {});
     },
     callRinging: () => run((s) => s.callRinging()),
     callAnswered: () => run((s) => s.callAnswered()),

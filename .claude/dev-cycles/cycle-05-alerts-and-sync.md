@@ -35,3 +35,9 @@ The band buzzes for messages, mail and incoming calls from the iPhone, and Today
 - An intent that runs while the app is suspended must reach a running JavaScript engine and a connected band: unverified (Fit3Bridge: "verify it runs in the background" is still open).
 - Keep-alive audio costs battery (unmeasured anywhere) and wouldn't pass App Store review (fine for a sideloaded personal app).
 - Call agent bytes come from Samsung's decompiled plugin (via Fit3Bridge); personal use only (golden rule 9).
+
+## Log
+
+- 2026-12-27: Plan approved (D-062..D-065). Tasks 2–3: `alerts.ts` encoders/parsers + session queue, acks, calls (100 tests). Task 1: background sync rule `shouldBackgroundSync` (30 min, tested) wired into the band link. Task 7: Alerts card (test buzz, call alerts, keep-alive switch, Shortcuts steps).
+- 2026-12-27: Native (tasks 4–6): `Fit3Alerts.swift` (CallKit observer → `onCall`; silent-audio keep-alive), module functions `setCallAlerts`, `setKeepAlive`, `takeShortcuts`, event `onShortcut`, CoreBluetooth restore identifier + `willRestoreState` (drops the restored link so auto-reconnect gets a fresh handshake). App Intent `SendToBandIntent.swift` added to the **app target** by `plugins/with-send-to-band-intent.js` (D-063 fallback used directly, because Shortcuts doesn't find intents in a static pod); `audio` background mode. JS: calls and shortcuts go to the band; switches applied at start. 101 tests, tsc, lint, iOS bundle pass. Swift is checked by the GitHub build.
+

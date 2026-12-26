@@ -101,8 +101,8 @@ export default function SettingsScreen() {
 function AlertsCard() {
   const t = useMidnightPop();
   const band = useBand();
-  const calls = useSettingSwitch('alerts.calls', true);
-  const keepAlive = useSettingSwitch('alerts.keepAlive', false);
+  const calls = useSettingSwitch('alerts.calls', true, band.setCallAlerts);
+  const keepAlive = useSettingSwitch('alerts.keepAlive', false, band.setKeepAlive);
   return (
     <CalmCard title="Alerts on the band">
       <Button label="Send a test buzz" onPress={band.testBuzz} />
@@ -122,7 +122,7 @@ function AlertsCard() {
 }
 
 /** A yes/no setting stored in the phone's settings table. */
-function useSettingSwitch(key: string, fallback: boolean) {
+function useSettingSwitch(key: string, fallback: boolean, apply: (on: boolean) => void) {
   const db = useSQLiteContext();
   const [value, setValue] = useState(fallback);
   useEffect(() => {
@@ -130,9 +130,10 @@ function useSettingSwitch(key: string, fallback: boolean) {
       .then((v) => v !== null && setValue(v === '1'))
       .catch(() => {});
   }, [db, key]);
+  // `apply` stores the setting and switches the native feature.
   const set = (v: boolean) => {
     setValue(v);
-    setSetting(db, key, v ? '1' : '0').catch(() => {});
+    apply(v);
   };
   return { value, set };
 }
