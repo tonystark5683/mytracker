@@ -1,4 +1,4 @@
-import { BackgroundCounter } from '../bg-counter';
+import { BackgroundCounter, shouldBackgroundSync } from '../bg-counter';
 
 const H = 3_600_000;
 const t0 = Date.UTC(2026, 11, 27, 18, 0, 0);
@@ -57,5 +57,16 @@ describe('BackgroundCounter', () => {
     c.take();
     c.message(t0 + H + 1);
     expect(c.shouldFlush(t0 + H + 1)).toBe(true);
+  });
+});
+
+describe('background sync rule (D-065)', () => {
+  it('syncs only in the background, when connected and ready, and 30+ min after the last sync', () => {
+    const base = { inBackground: true, ready: true, lastSyncMs: t0 };
+    expect(shouldBackgroundSync({ ...base, nowMs: t0 + 29 * 60_000 })).toBe(false);
+    expect(shouldBackgroundSync({ ...base, nowMs: t0 + 30 * 60_000 })).toBe(true);
+    expect(shouldBackgroundSync({ ...base, inBackground: false, nowMs: t0 + H })).toBe(false);
+    expect(shouldBackgroundSync({ ...base, ready: false, nowMs: t0 + H })).toBe(false);
+    expect(shouldBackgroundSync({ ...base, lastSyncMs: 0, nowMs: t0 })).toBe(true);
   });
 });

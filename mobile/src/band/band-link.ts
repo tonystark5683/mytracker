@@ -10,8 +10,9 @@ import Fit3Ble, { type BluetoothState, type ConnectionEvent, type Fit3Device } f
 import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
-import { type BandEvent, BandSession, type Output, type SetupStage } from './protocol/session';
-import { BackgroundCounter } from '../health/bg-counter';
+import { BandApp } from './protocol/alerts';
+import { type BandEvent, BandSession, type OutgoingNotification, type Output, type SetupStage } from './protocol/session';
+import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
 export type LogLine = { at: number; text: string };
@@ -98,6 +99,10 @@ export function useBandLink(db: HealthDb | null = null) {
     counter.current.message(now);
     if (counter.current.shouldFlush(now)) flushActivity();
   }, [flushActivity]);
+  /** When the last health sync happened (any trigger), for background sync (D-065). */
+  const lastHealthSync = useRef(0);
+  const healthReadyRef = useRef(false);
+
   useEffect(() => () => flushActivity(), [flushActivity]);
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
@@ -159,13 +164,25 @@ export function useBandLink(db: HealthDb | null = null) {
         case 'time-set':
           addLog('time and time zone set on the band');
           break;
-        case 'setup-complete':
+        case 'setup-complete': {
           patch({ setup: 'ready' });
+          // If the band never answers the notification capability request, send anyway after 9 s
+          // (Fit3Bridge: 3 tries, 3 s apart).
+          const s = session.current;
+          setTimeout(() => {
+            if (s && s === session.current) {
+              const out = s.notificationsTimeout();
+              sendWrites(out.writes);
+            }
+          }, 9_000);
           break;
+        }
         case 'battery':
           patch({ battery: e.battery });
           break;
         case 'health-ready':
+          healthReadyRef.current = true;
+          lastHealthSync.current = Date.now(); // the session requests data right after this
           patch({ healthReady: true });
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
           break;
@@ -195,6 +212,9 @@ export function useBandLink(db: HealthDb | null = null) {
             .catch((err: unknown) => addLog(`save failed, band will resend: ${String(err)}`));
           break;
         }
+        case 'notification-ack':
+          addLog(`band ${e.accepted ? 'showed' : 'refused'} notification #${e.seq}`);
+          break;
         case 'error':
           addLog(`error: ${e.message}`);
           break;
@@ -240,6 +260,7 @@ export function useBandLink(db: HealthDb | null = null) {
           }
         } else if (c.state === 'disconnected' || c.state === 'failed') {
           session.current = null;
+          healthReadyRef.current = false;
           patch({ connection: c.state, message, setup: null, healthReady: false });
         } else if (c.state === 'write-error') {
           // One refused write doesn't end the link: keep the connected controls, show why.
@@ -252,6 +273,12 @@ export function useBandLink(db: HealthDb | null = null) {
         countMessage();
         const s = session.current;
         if (!s) return;
+        // Background sync (D-065): the band just woke us; ask for new data if it's been 30+ min.
+        const now = Date.now();
+        if (shouldBackgroundSync({ nowMs: now, lastSyncMs: lastHealthSync.current, inBackground: counter.current.active, ready: healthReadyRef.current })) {
+          lastHealthSync.current = now;
+          apply(s.requestHealthData());
+        }
         try {
           apply(s.onNotification(fromHex(h)));
         } catch (err) {
@@ -354,6 +381,19 @@ export function useBandLink(db: HealthDb | null = null) {
       // Not connected, or stuck connecting: (re)issue the connect request.
       else if (state.remembered) connectTo(state.remembered);
     },
+    /** Show a notification on the band (queued until the band is ready; dropped after 2 min). */
+    notify: (n: OutgoingNotification) => {
+      if (!session.current) return addLog('notification not sent: band not connected');
+      apply(session.current.sendNotification(n));
+    },
+    testBuzz: () => {
+      if (!session.current) return addLog('test not sent: band not connected');
+      apply(session.current.sendNotification({ ...BandApp.test, title: 'MyTracker', body: 'Test from your iPhone' }));
+    },
+    callRinging: () => run((s) => s.callRinging()),
+    callAnswered: () => run((s) => s.callAnswered()),
+    callEnded: () => run((s) => s.callEnded()),
+    callMissed: () => run((s) => s.callMissed()),
     /** Stop reconnecting to this band (Settings). */
     forgetBand: async () => {
       target.current = null;

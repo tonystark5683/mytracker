@@ -94,3 +94,9 @@ export class BackgroundCounter {
     this.pending.set(hourMs, { messages: p.messages + a.messages, wakes: p.wakes + a.wakes, connectedMs: p.connectedMs + a.connectedMs });
   }
 }
+
+/** Background sync (D-065): ask the band for new data at most every 30 minutes while connected in the background. */
+export const BACKGROUND_SYNC_MS = 30 * 60_000;
+export function shouldBackgroundSync(s: { nowMs: number; lastSyncMs: number; inBackground: boolean; ready: boolean }): boolean {
+  return s.inBackground && s.ready && s.nowMs - s.lastSyncMs >= BACKGROUND_SYNC_MS;
+}
