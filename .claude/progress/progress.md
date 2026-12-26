@@ -9,14 +9,17 @@ Updated: 2026-12-26 (end of day). This file is the hand-over for a fresh session
   - Task 1 ✅ Protocol core in TypeScript, `mobile/src/band/protocol/`, **41 Jest tests pass**. Committed `b831263` (branch not pushed yet).
   - Task 2 ✅ Swift Bluetooth module `mobile/modules/fit3-ble` (transport only; written by hand because `create-expo-module` hung on Windows, D-028). Not compiled yet (needs the Mac build).
   - Task 3 ✅ `app.json`: bundle ID `com.tonystark5683.mytracker`, Bluetooth text, `bluetooth-central`, Clerk plugin with `appleSignIn: false` (D-029), `expo-dev-client`. Introspect shows no entitlements.
-  - Task 4 ✅ written: `.github/workflows/ios-unsigned.yml` → artifact `MyTracker-dev-ipa` (unsigned Debug dev build, D-030). **Next: push the branch and watch the first GitHub run** (public repo: run status readable via `https://api.github.com/repos/tonystark5683/mytracker/actions/runs`).
-  - Then task 5 (Band lab debug screen), task 6 (owner installs with Sideloadly and tests on iPhone), task 7 (review, docs, commit/push when owner says).
+  - Task 4 ✅ `.github/workflows/ios-unsigned.yml`, pushed; **first run succeeded** (Xcode 26.6, Fit3Ble compiled with 0 warnings). IPA downloaded to `C:\Users\Procastinator\Desktop\MyTracker-build\MyTracker-dev.ipa`. `gh` installed and signed in as the owner (full path `"C:\Program Files\GitHub CLI\gh.exe"` until VS Code restarts).
+  - Task 5 ✅ in code: `src/band/band-link.ts` (`useBandLink`: Fit3Ble events ↔ BandSession, ordered writes) + Band lab screen `src/app/(home)/band-lab.tsx` (second tab "Band", replaced Explore). tsc, lint, iOS JS bundle pass. Not committed yet.
+  - Owner guide written: [guides/install-on-iphone.md](../guides/install-on-iphone.md) (iTunes+iCloud from apple.com, Sideloadly, remove band from Windows + reset, Developer Mode, trust).
+  - **Task 6 now:** owner installs with Sideloadly (iTunes, iCloud, Sideloadly already installed by owner). Before: remove band from Windows Bluetooth + reset band; check Clerk Native API. Dev server for the dev build: `npx expo start --dev-client --lan` (an Expo Go-mode server `--go` may still be running from earlier; stop it first).
+  - Then task 7 (review, docs, commit/push when owner says). Task 5 files are not committed yet.
 - `main` has: research, docs, design system, mobile app with Clerk sign-in (works on owner's iPhone XR in Expo Go). Last pushed commit on main: `92963c6`.
 
 ## Next
 
-1. Get the GitHub build green (fix Swift/pod/Xcode errors from the log; max ~5 tries per error, then ask).
-2. Task 5: Band lab screen + `src/band/band-link.ts` (wires `Fit3Ble` events ↔ `BandSession`).
+1. Guide the owner through the install and the first Band lab test; record results in the cycle file.
+2. Commit task 5 (band-link + Band lab) after the build result; it doesn't need a new native build (JS only).
 3. Write the owner's Sideloadly install guide (iTunes + iCloud from apple.com, Sideloadly, Apple ID, Developer Mode, trust developer).
 
 ## Open questions for the owner

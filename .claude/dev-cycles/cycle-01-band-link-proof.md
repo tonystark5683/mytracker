@@ -109,6 +109,12 @@ Order: 0 and 1 first (no iPhone build needed), then 2–5, then 6.
 
 - `.github/workflows/ios-unsigned.yml`: `macos-26` runner, newest Xcode, Node 22, `npm ci`, **unit tests**, `expo prebuild --platform ios --clean`, unsigned Debug `xcodebuild` for device, zip `Payload/` → artifact **`MyTracker-dev-ipa`** (14 days). On failure uploads `xcodebuild-log`. Runs on push to `main`/`feature/**` touching `mobile/**`, or manually.
 - Local checks before push: 41 tests, tsc, lint, YAML parse all pass.
+- **First GitHub run 51947808196: success on the first try** (Xcode 26.6 build 17F113 on `macos-26`; unit tests pass on macOS; prebuild + CocoaPods OK; `** BUILD SUCCEEDED **`; 0 warnings from Fit3Ble). Artifact `MyTracker-dev-ipa` = `MyTracker-dev.ipa`, 31 MB, downloaded with `gh` to `C:\Users\Procastinator\Desktop\MyTracker-build\`.
+- GitHub CLI 2.108.0 installed (winget) and signed in as the owner (token in Windows Credential Manager). New VS Code terminals need a restart to find `gh` on PATH; meanwhile use `"C:\Program Files\GitHub CLI\gh.exe"`.
+
+### Task 5: Band lab screen, 2026-12-26
+
+- `src/band/band-link.ts` (`useBandLink`), `src/app/(home)/band-lab.tsx` (tab "Band", replaced the starter's Explore), `screens/band-lab.md`, owner guide `guides/install-on-iphone.md`. tsc, lint and iOS JS bundle pass. JS only: no new native build needed.
 
 ## Docs updated
 
