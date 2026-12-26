@@ -2,7 +2,7 @@
 
 Dates: planned from 2026-12-26
 Branch: `feature/health-today` (from `main` after Cycle 1 is merged)
-Status: **Approved 2026-12-26** (D-035 cycle choice; D-036 expo-sqlite, D-037 all metrics, D-038 react-native-svg rings, D-039 sync on open + pull-to-refresh)
+Status: **Done 2026-12-26, except the sleep check (on hold, D-054)**; approved 2026-12-26 (D-035 cycle choice; D-036 expo-sqlite, D-037 all metrics, D-038 react-native-svg rings, D-039 sync on open + pull-to-refresh)
 
 ## Goal
 
@@ -62,6 +62,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 - 2026-12-26: Task 4 built: store v2 (`settings` table, active minutes), band link remembers the band + reconnects on open/foreground + `sync()` + `forgetBand()`; routes now `(home)/_layout` (providers + Stack) → `(tabs)` (Today, Band) + `settings`; components Rings, PunchTile, CalmCard; Today and Settings screens. 69 tests, tsc, lint, iOS bundle pass. Waiting for the iPhone check.
 - 2026-12-26: First iPhone screenshots (dark): Today shows real data (693 steps, 0.5 km, 34 active min, heart 95 bpm range 71–107, SpO2 99 %, stress 80, 26 kcal, battery 89 %, "synced just now"); Settings shows account and the remembered band. Sleep empty (no night since the reset). Fixed: tab bar used the starter's blue; now Midnight Pop (accent icon, muted labels). The pink floating gear is Expo's dev-menu button (dev builds only).
 - 2026-12-26: Owner accepted the Today and Settings screens ("looks good, move forward"). Owner asked about mobile best practices (battery, stability, crashes) → D-048, D-049, golden rule 10. Quick fixes done: on-phone crash log (store v3 `app_errors`, newest 200, `crash-log.ts`, global JS error handler, error boundary with "Try again" on the signed-in screens, Error log card in Settings with Share/Clear); scanning stops after 30 s or on connect; protocol log kept in a ref and copied to screen state only while the Band tab is open. 71 tests, tsc, lint, iOS bundle pass.
+- 2026-12-26: Owner checked the app on the iPhone: everything good. Sleep vs the band put on hold (D-054). Pushed for the owner to merge together with Cycle 3.
 
 ## Test results
 
