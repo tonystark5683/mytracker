@@ -11,7 +11,7 @@ import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { type BandEvent, BandSession, type Output, type SetupStage } from './protocol/session';
-import { getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
+import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
 export type LogLine = { at: number; text: string };
 
@@ -81,6 +81,33 @@ export function useBandLink(db: HealthDb | null = null) {
   const writeChain = useRef<Promise<void>>(Promise.resolve());
   /** The band we asked to connect to: remembered once it's ready. */
   const target = useRef<RememberedBand | null>(null);
+
+  // Background activity counter (Cycle 4): counts in memory while the app is in the background and
+  // writes to the database when the app comes back or the hour changes, so counting costs ~nothing.
+  // A "wake" = a message after 30+ s of silence (iOS had likely suspended the app in between).
+  const bg = useRef({ active: AppState.currentState !== 'active', hourMs: 0, messages: 0, wakes: 0, connectedMs: 0, lastAt: 0, connectedSince: 0 });
+  const flushActivity = useCallback(() => {
+    const b = bg.current;
+    if (db && (b.messages || b.wakes || b.connectedMs)) {
+      addActivity(db, b.hourMs, { messages: b.messages, wakes: b.wakes, connectedMs: b.connectedMs }).catch(() => {});
+    }
+    b.messages = 0;
+    b.wakes = 0;
+    b.connectedMs = 0;
+  }, [db]);
+  const countMessage = useCallback(() => {
+    const b = bg.current;
+    if (!b.active) return;
+    const now = Date.now();
+    const hour = now - (now % 3_600_000);
+    if (hour !== b.hourMs) {
+      flushActivity();
+      b.hourMs = hour;
+    }
+    b.messages += 1;
+    if (now - b.lastAt > 30_000) b.wakes += 1;
+    b.lastAt = now;
+  }, [flushActivity]);
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
 
@@ -231,6 +258,7 @@ export function useBandLink(db: HealthDb | null = null) {
         }
       }),
       ble.addListener('onData', ({ hex: h }) => {
+        countMessage();
         const s = session.current;
         if (!s) return;
         try {
@@ -242,7 +270,7 @@ export function useBandLink(db: HealthDb | null = null) {
     ];
     ble.bluetoothState().then((bluetooth) => patch({ bluetooth })).catch(() => {});
     return () => subs.forEach((sub) => sub.remove());
-  }, [addLog, apply, patch, db]);
+  }, [addLog, apply, patch, db, countMessage]);
 
   // Load the remembered band once.
   useEffect(() => {
@@ -284,6 +312,35 @@ export function useBandLink(db: HealthDb | null = null) {
     });
     return () => sub.remove();
   }, [remembered, bluetooth, connectTo]);
+
+  // Background time while connected, for the counter.
+  const connectedNow = connection === 'ready';
+  useEffect(() => {
+    const now = () => Date.now();
+    const b = bg.current;
+    const closeInterval = () => {
+      if (b.connectedSince) {
+        b.connectedMs += now() - b.connectedSince;
+        b.connectedSince = 0;
+      }
+    };
+    if (b.active && connectedNow && !b.connectedSince) b.connectedSince = now();
+    if (!connectedNow) closeInterval();
+    const sub = AppState.addEventListener('change', (st) => {
+      const background = st !== 'active';
+      if (background && !b.active) {
+        b.active = true;
+        b.hourMs = now() - (now() % 3_600_000);
+        b.lastAt = now();
+        if (connectedNow) b.connectedSince = now();
+      } else if (!background && b.active) {
+        closeInterval();
+        b.active = false;
+        flushActivity();
+      }
+    });
+    return () => sub.remove();
+  }, [connectedNow, flushActivity]);
 
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;

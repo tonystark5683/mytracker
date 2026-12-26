@@ -200,3 +200,11 @@ describe('BandSession: typed health records and ack after save', () => {
     expect(batch.vitals).toEqual([expect.objectContaining({ type: 10, value: 72, startMs: Date.UTC(2026, 11, 26) })]);
   });
 });
+
+describe('BandSession: media screen-state messages (D-056)', () => {
+  it('answers 01 01 <state> with 57 01 01 <state>', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.media, fromHex('010102')));
+    expect(band.read(out)).toEqual(['media:57010102']);
+  });
+});

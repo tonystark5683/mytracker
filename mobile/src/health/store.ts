@@ -32,7 +32,7 @@ export type HealthRecords = {
 };
 
 export const DB_NAME = 'health.db';
-const VERSION = 3;
+const VERSION = 4;
 
 /** Create or upgrade the tables (pass as SQLiteProvider's onInit). */
 export async function migrate(db: HealthDb): Promise<void> {
@@ -56,11 +56,14 @@ export async function migrate(db: HealthDb): Promise<void> {
   `);
   // v2: small key/value settings (remembered band, personal info, goals).
   // v3: on-phone crash log (D-049).
+  // v4: background activity per hour (Cycle 4).
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS app_errors (
       id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, place TEXT NOT NULL,
       message TEXT NOT NULL, stack TEXT);
+    CREATE TABLE IF NOT EXISTS bg_activity (
+      hour_ms INTEGER PRIMARY KEY, messages INTEGER NOT NULL, wakes INTEGER NOT NULL, connected_ms INTEGER NOT NULL);
     PRAGMA user_version = ${VERSION};
   `);
 }
@@ -206,4 +209,25 @@ export async function todaySummary(db: HealthDb, dayStartMs: number, dayEndMs: n
           },
     lastRecordMs: last?.t ?? null,
   };
+}
+
+export type Activity = { messages: number; wakes: number; connectedMs: number };
+
+/** Add background activity to the hour that starts at `hourMs`. */
+export async function addActivity(db: HealthDb, hourMs: number, a: Activity): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO bg_activity VALUES (?, ?, ?, ?)
+     ON CONFLICT(hour_ms) DO UPDATE SET messages = messages + excluded.messages,
+       wakes = wakes + excluded.wakes, connected_ms = connected_ms + excluded.connected_ms`,
+    hourMs, a.messages, a.wakes, a.connectedMs,
+  );
+}
+
+/** Totals since `fromMs`, plus how many hours had any activity. */
+export async function activitySince(db: HealthDb, fromMs: number): Promise<Activity & { hours: number }> {
+  const r = await db.getFirstAsync<{ m: number | null; w: number | null; c: number | null; h: number }>(
+    'SELECT SUM(messages) AS m, SUM(wakes) AS w, SUM(connected_ms) AS c, COUNT(*) AS h FROM bg_activity WHERE hour_ms >= ?',
+    fromMs,
+  );
+  return { messages: r?.m ?? 0, wakes: r?.w ?? 0, connectedMs: r?.c ?? 0, hours: r?.h ?? 0 };
 }

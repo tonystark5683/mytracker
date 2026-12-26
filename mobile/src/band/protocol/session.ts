@@ -37,6 +37,8 @@ import {
   oobeResponseId,
   parseBattery,
   Service,
+  mediaChangedReply,
+  mediaChangedState,
   serviceName,
   userAgreementRequest,
   watchInfoRequest,
@@ -140,6 +142,10 @@ export class BandSession {
     if (whole.service === Service.oobe) this.onOobe(out, whole.message);
     else if (whole.service === Service.settings) this.onSettings(out, whole.message);
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
+    else if (whole.service === Service.media) {
+      const state = mediaChangedState(whole.message);
+      if (state !== null) this.send(out, Service.media, mediaChangedReply(state));
+    }
     return out;
   }
 

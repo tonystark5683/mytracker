@@ -1,5 +1,5 @@
 import { SleepStage } from '../../band/protocol/sleep';
-import { clearErrors, getSetting, listErrors, migrate, recordError, saveRecords, setSetting, todaySummary, type HealthRecords } from '../store';
+import { activitySince, addActivity, clearErrors, getSetting, listErrors, migrate, recordError, saveRecords, setSetting, todaySummary, type HealthRecords } from '../store';
 import { nodeDb } from './node-db';
 
 const day = Date.UTC(2026, 11, 26);
@@ -18,7 +18,7 @@ describe('health store (expo-sqlite)', () => {
   it('creates the tables once (migration is idempotent)', async () => {
     const db = await freshDb();
     await migrate(db);
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 3 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 4 });
   });
 
   it('sums today\'s steps, distance and calories; a resent minute replaces, never doubles', async () => {
@@ -115,5 +115,20 @@ describe('crash log', () => {
     const [e] = await listErrors(db, 1);
     expect(e.message.length).toBe(1000);
     expect(e.stack?.length).toBe(4000);
+  });
+});
+
+describe('background activity counter (Cycle 4)', () => {
+  it('adds counts per hour and sums them since a time', async () => {
+    const db = await freshDb();
+    await addActivity(db, day + 9 * H, { messages: 10, wakes: 2, connectedMs: 600_000 });
+    await addActivity(db, day + 9 * H, { messages: 5, wakes: 1, connectedMs: 300_000 });
+    await addActivity(db, day + 10 * H, { messages: 7, wakes: 0, connectedMs: 3_600_000 });
+    await addActivity(db, day - 30 * H, { messages: 99, wakes: 9, connectedMs: 1 });
+    expect(await activitySince(db, day)).toEqual({ messages: 22, wakes: 3, connectedMs: 4_500_000, hours: 2 });
+  });
+
+  it('nothing recorded', async () => {
+    expect(await activitySince(await freshDb(), day)).toEqual({ messages: 0, wakes: 0, connectedMs: 0, hours: 0 });
   });
 });

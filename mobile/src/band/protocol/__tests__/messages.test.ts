@@ -1,5 +1,5 @@
 import { fromHex, hex } from '../bytes';
-import { findFirmware, initSettingsRequest, oobeResponseId, parseBattery } from '../messages';
+import { findFirmware, initSettingsRequest, mediaChangedReply, mediaChangedState, oobeResponseId, parseBattery } from '../messages';
 
 describe('setup and battery messages', () => {
   it('builds InitSettings like the published vector (2023-11-14 22:13:20Z, Moscow, locale 57)', () => {
@@ -27,5 +27,15 @@ describe('setup and battery messages', () => {
 
   it('maps OOBE responses 0x41..0x44 to steps 1..4', () => {
     expect([0x41, 0x42, 0x43, 0x44, 0x45].map((h) => oobeResponseId(Uint8Array.of(h)))).toEqual([1, 2, 3, 4, null]);
+  });
+});
+
+describe('media screen state (service 9)', () => {
+  it('reads the band\'s REQ_MEDIA_CHANGED state and builds the echo reply', () => {
+    expect(mediaChangedState(Uint8Array.of(0x01, 0x01, 0x02))).toBe(2);
+    expect(mediaChangedState(Uint8Array.of(0x01, 0x01, 0x01))).toBe(1);
+    expect(mediaChangedState(Uint8Array.of(0x01, 0x01, 0x07))).toBeNull();
+    expect(mediaChangedState(Uint8Array.of(0x02, 0x01, 0x01))).toBeNull();
+    expect(hex(mediaChangedReply(2))).toBe('57010102');
   });
 });

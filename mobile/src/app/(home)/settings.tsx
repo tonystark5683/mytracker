@@ -8,7 +8,7 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View 
 import { useBand } from '@/band/band-link';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOALS } from '@/health/goals';
-import { type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
+import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
@@ -80,6 +80,8 @@ export default function SettingsScreen() {
         <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
       </CalmCard>
 
+      <BackgroundCard />
+
       <ErrorLogCard />
 
       <CalmCard title="About">
@@ -90,6 +92,32 @@ export default function SettingsScreen() {
         </Text>
       </CalmCard>
     </ScrollView>
+  );
+}
+
+/** What the app did in the background in the last 24 h (Cycle 4): band messages, wake-ups, time connected. */
+function BackgroundCard() {
+  const t = useMidnightPop();
+  const db = useSQLiteContext();
+  const [a, setA] = useState<(Activity & { hours: number }) | null>(null);
+  const [since] = useState(() => Date.now() - 24 * 3_600_000);
+
+  useEffect(() => {
+    activitySince(db, since)
+      .then(setA)
+      .catch(() => {});
+  }, [db, since]);
+
+  const hours = a ? a.connectedMs / 3_600_000 : 0;
+  return (
+    <CalmCard title="Background activity (24 h)">
+      <Row label="Connected in background" value={a ? `${Math.floor(hours)}h ${String(Math.round((hours % 1) * 60)).padStart(2, '0')}m` : '—'} />
+      <Row label="Band messages" value={a ? a.messages.toLocaleString('en-US') : '—'} />
+      <Row label="Wake-ups" value={a ? `${a.wakes.toLocaleString('en-US')}${hours >= 1 ? ` (${Math.round(a.wakes / hours)}/h)` : ''}` : '—'} />
+      <Text style={[styles.note, { color: t.mute }]}>
+        Counted while MyTracker is in the background and still connected to the band. Each wake-up costs a little battery.
+      </Text>
+    </CalmCard>
   );
 }
 
