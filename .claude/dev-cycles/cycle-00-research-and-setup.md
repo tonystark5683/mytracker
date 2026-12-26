@@ -29,11 +29,13 @@ Know what to build and how, with docs, rules and a design the owner has approved
 - 2026-12-26: Owner wanted 4 designs. Built A, B, D (shared CSS/JS in `design/shared/`) and `design/index.html`. Re-validated sleep colours per background: A light `#f2a600,#00b894,#f47230,#257de0` on white (pass, labels required); B `#d28e05,#00a888,#e76624,#338ced` on `#17181d` (pass); D `#00a888,#d28e05,#e24d8b,#9887ef` on `#0a0a0f` (pass). Fixed D's number font (Syne digits unreadable → Chakra Petch).
 
 - 2026-12-26: Owner chose Midnight Punch + Soft Pop combined. Built `design/e-midnight-pop.html` (dark + light), `midnight-pop` skill. Installed plugins, linked RN skills, recorded Render/MongoDB/Clerk. Committed and pushed.
+- 2026-12-26: Created `mobile/` with Clerk (Expo SDK 58), sign-in screen in Midnight Pop. BUG-001 fixed. Owner signed in on the iPhone XR via Expo Go.
 
 ## Test results
 
 - Chart palette `#338ced, #e76624, #00a888, #d28e05` on `#13161b`: all validator checks pass. First three pass all-pairs on `#1c2027`.
 - Hooks: see `context/skills-and-tools.md`; tested by piping sample input.
+- Mobile: `npx tsc --noEmit` pass, `npx expo lint` pass, `npx expo export --platform ios` bundles with no secret key, `clerk doctor` pass, email sign-in verified on device.
 
 ## Follow-ups for next cycle
 

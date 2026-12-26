@@ -7,6 +7,7 @@ Updated: 2026-12-26
 - **Cycle 0** (research and setup), almost done.
 - Design chosen: **Midnight Pop** (`design/e-midnight-pop.html`, skill `midnight-pop`).
 - Setup committed and pushed to GitHub.
+- **Mobile app created** (`mobile/`, Expo SDK 58) with Clerk sign-in (email code or Google) in Midnight Pop style. Sign-in **works on the owner's iPhone XR** (Expo Go, 2026-12-26).
 - No app code yet.
 
 ## Done
@@ -23,15 +24,18 @@ Updated: 2026-12-26
 - 2026-12-26: Built designs A (Soft Pop), B (Midnight Punch) and D (Y2K Chrome) with shared `design/shared/` code, plus comparison page `design/index.html`. v2 is now design C.
 - 2026-12-26: Owner chose B + A combined: built **Midnight Pop** (`design/e-midnight-pop.html`) with dark and light modes; wrote `midnight-pop` skill; archived Neo-Glass skill.
 - 2026-12-26: Installed superpowers, expo, unslop plugins; linked 8 React Native skills; decided Render + MongoDB + Clerk like Labour-app (D-016 to D-020).
+- 2026-12-26: Owner created a MongoDB cluster (URL in root `.env`, gitignored) and a Clerk app `tracker-fit-band`. Installed the Clerk plugin; created `mobile/` with `clerk init`; set Clerk to email code + Google (D-021, D-022); built sign-in screen, route guards and placeholder home. Typecheck, lint and `clerk doctor` pass.
+- 2026-12-26: Expo now needs the same Expo account signed in on Expo Go and the PC (`npx expo login`). Fixed BUG-001 (missing expo-secure-store). Owner signed in successfully on the iPhone XR.
 
 ## Next
 
-1. Owner creates a new MongoDB cluster and a new Clerk application (keys go in `.env` files, never in chat).
+1. Optional: finish the sign-in device checklist (stay signed in after restart, Google) in `features/auth.md`.
 2. Start Cycle 1: prove we can build, install and talk to the band ([planning/roadmap.md](../planning/roadmap.md)).
 
 ## Open questions for the owner
 
 1. Small design tweaks to Midnight Pop, if any.
+2. The root `.env` (MongoDB URL) moves to `backend/.env` when the backend is created; `CLERK_SECRET_KEY` moves from `mobile/.env.local` to `backend/.env` too.
 
 ## Blockers
 

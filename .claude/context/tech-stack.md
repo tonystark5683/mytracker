@@ -6,7 +6,7 @@ Status: **proposed, owner-approved in principle on 2026-12-26**. Exact versions 
 
 | Part | Choice | Why |
 |---|---|---|
-| Framework | Expo (latest stable SDK at setup) + React Native + TypeScript | Same as Labour-app. Owner knows it. Works from Windows |
+| Framework | Expo SDK 58 + React Native 0.88 + TypeScript (Node 22.13+) | Created 2026-12-26 by `clerk init` (D-022). Same family as Labour-app |
 | Navigation | Expo Router | Same as Labour-app |
 | Animation | react-native-reanimated + react-native-gesture-handler | Smooth, runs on the UI thread |
 | Charts | react-native-svg with our own chart components | Full control over the approved design |

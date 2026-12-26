@@ -24,9 +24,19 @@ A personal iPhone app that connects to a Samsung Galaxy Fit3 band (SM-R390) with
 
 - iPhone app: Expo + React Native + TypeScript, Expo Router, Reanimated, with a small Swift Expo module for Bluetooth.
 - Backend: Node + Express + MongoDB (Mongoose) on Render, like the owner's Labour-app, with a new cluster and new credentials.
-- Login: Clerk (`@clerk/clerk-expo` in the app, Clerk verification on the backend), a new Clerk application.
+- Login: Clerk (`@clerk/expo` 4.18 in the app, Clerk verification on the backend), application `tracker-fit-band`. Email code or Google.
 - Build: GitHub Actions macOS runner builds an unsigned IPA. Sideloadly on Windows installs it with a free Apple ID (re-sign every 7 days).
 
 ## Commands
 
-None yet: the app isn't scaffolded. Add build, test and lint commands here when they exist.
+Node 22.13 or newer is required (`node -v`; switch with `nvm use 22.24.0`). Run these in `mobile/`:
+
+```bash
+npx expo start --lan       # dev server; open exp://<PC-IP>:8081 in Expo Go on the iPhone
+npx tsc --noEmit           # typecheck
+npx expo lint              # lint
+npx expo install <pkg>     # add packages (never npm install directly)
+npx -y clerk@latest doctor # check the Clerk setup
+```
+
+`mobile/AGENTS.md` has Expo's rules for this SDK (fetch versioned docs; don't trust memory).
