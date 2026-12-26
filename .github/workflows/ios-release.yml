@@ -119,4 +119,4 @@ jobs:
         with:
           name: MyTracker-release-ipa
           path: mobile/MyTracker-release.ipa
-          retention-days: 30
+          retention-days: 7  # security review: public repo artifacts are downloadable; 7 days is enough to install
