@@ -26,7 +26,8 @@ const port = Number(process.env.PORT) || 5001;
 app.listen(port, () => console.log(`MyTracker API on port ${port}`));
 
 // Render's free tier sleeps after 15 idle minutes; ping ourselves every 14 (like Labour-app, D-072).
-if (process.env.NODE_ENV === 'production' && process.env.API_URL) {
+// Starts whenever API_URL is set (BUG-008: it used to also need NODE_ENV=production).
+if (process.env.API_URL) {
   new CronJob('*/14 * * * *', () => {
     fetch(`${process.env.API_URL}/api/health`).catch((e) => console.error('keep-awake ping failed', e.message));
   }).start();

@@ -48,10 +48,21 @@ export async function uploadPending(db: HealthDb, deps: SyncDeps): Promise<{ sen
     if (!res.ok) throw new Error(`Upload failed (${res.status})`);
     // Mark only rows still holding the values we sent: a row changed meanwhile goes up next time.
     await db.withTransactionAsync(async () => {
-      for (const r of steps) await db.runAsync('UPDATE steps SET uploaded = 1 WHERE start_ms = ? AND steps = ?', r.start_ms, r.steps);
-      for (const r of vitals) await db.runAsync('UPDATE vitals SET uploaded = 1 WHERE type = ? AND start_ms = ? AND value IS ?', r.type, r.start_ms, r.value);
-      for (const r of episodes) await db.runAsync('UPDATE sleep_episodes SET uploaded = 1 WHERE id = ? AND end_ms = ?', r.id, r.end_ms);
-      for (const r of stages) await db.runAsync('UPDATE sleep_stages SET uploaded = 1 WHERE sleep_id = ? AND start_ms = ? AND end_ms = ?', r.sleep_id, r.start_ms, r.end_ms);
+      // Every column that was sent must still match (BUG-008).
+      for (const r of steps)
+        await db.runAsync(
+          'UPDATE steps SET uploaded = 1 WHERE start_ms = ? AND steps = ? AND walk = ? AND run = ? AND meters = ? AND kcal = ? AND duration_ms = ?',
+          r.start_ms, r.steps, r.walk, r.run, r.meters, r.kcal, r.duration_ms,
+        );
+      for (const r of vitals)
+        await db.runAsync(
+          'UPDATE vitals SET uploaded = 1 WHERE type = ? AND start_ms = ? AND measured_ms = ? AND end_ms IS ? AND value IS ? AND min IS ? AND max IS ? AND uuid IS ?',
+          r.type, r.start_ms, r.measured_ms, r.end_ms, r.value, r.min, r.max, r.uuid,
+        );
+      for (const r of episodes)
+        await db.runAsync('UPDATE sleep_episodes SET uploaded = 1 WHERE id = ? AND start_ms = ? AND end_ms = ? AND score IS ?', r.id, r.start_ms, r.end_ms, r.score);
+      for (const r of stages)
+        await db.runAsync('UPDATE sleep_stages SET uploaded = 1 WHERE sleep_id = ? AND start_ms = ? AND end_ms = ? AND kind = ?', r.sleep_id, r.start_ms, r.end_ms, r.kind);
     });
     sent += count;
   }
@@ -63,9 +74,11 @@ type ServerRecords = {
   vitals: { type: number; startMs: number; endMs: number | null; value: number | null; min: number | null; max: number | null; uuid: string | null }[];
   sleepEpisodes: { id: string; startMs: number; endMs: number; score: number | null }[];
   sleepStages: { sleepId: string; startMs: number; endMs: number; kind: number }[];
-  next: number;
+  cursor: string;
   more: boolean;
 };
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** iPad: download records changed since the last download into the local store (marked as uploaded). */
 export async function downloadNew(db: HealthDb, deps: SyncDeps): Promise<{ received: number }> {
@@ -74,23 +87,24 @@ export async function downloadNew(db: HealthDb, deps: SyncDeps): Promise<{ recei
   for (let round = 0; round < 50; round++) {
     const token = await deps.getToken();
     if (!token) break;
-    const since = Number((await getSetting(db, 'sync.since')) ?? 0);
-    const res = await fetchFn(`${deps.apiUrl}/api/records?since=${since}`, { headers: { Authorization: `Bearer ${token}` } });
+    const cursor = (await getSetting(db, 'sync.cursor')) ?? '';
+    const res = await fetchFn(`${deps.apiUrl}/api/records?cursor=${encodeURIComponent(cursor)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new Error(`Download failed (${res.status})`);
     const r = (await res.json()) as ServerRecords;
+    // Skip incomplete records instead of failing the whole download forever (BUG-008).
     await saveRecords(
       db,
       {
-        steps: r.steps,
-        vitals: r.vitals.map((v) => ({ ...v, score: null })),
-        sleepEpisodes: r.sleepEpisodes,
-        sleepStages: r.sleepStages,
+        steps: r.steps.filter((s) => [s.startMs, s.steps, s.walk, s.run, s.meters, s.kcal, s.durationMs].every(isNum)),
+        vitals: r.vitals.filter((v) => isNum(v.type) && isNum(v.startMs)).map((v) => ({ ...v, score: null })),
+        sleepEpisodes: r.sleepEpisodes.filter((e) => typeof e.id === 'string' && isNum(e.startMs) && isNum(e.endMs)),
+        sleepStages: r.sleepStages.filter((s) => typeof s.sleepId === 'string' && isNum(s.startMs) && isNum(s.endMs) && isNum(s.kind)),
       },
       Date.now(),
       { uploaded: true },
     );
     received += r.steps.length + r.vitals.length + r.sleepEpisodes.length + r.sleepStages.length;
-    await setSetting(db, 'sync.since', String(r.next));
+    await setSetting(db, 'sync.cursor', r.cursor);
     if (!r.more) break;
   }
   return { received };

@@ -108,6 +108,8 @@ export function useBandLink(db: HealthDb | null = null) {
   useEffect(() => () => flushActivity(), [flushActivity]);
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
+  /** Stable (BUG-008): server sync depends on it and must not re-run on every render. */
+  const dataChanged = useCallback(() => setState((st) => ({ ...st, savedVersion: st.savedVersion + 1 })), []);
 
   // The protocol log lives in a ref; screen state gets a copy only while someone watches it
   // (the Band tab), so other screens don't re-render for every message (golden rule 10).
@@ -471,7 +473,7 @@ export function useBandLink(db: HealthDb | null = null) {
       else if (state.remembered) connectTo(state.remembered);
     },
     /** Data came from somewhere else (iPad download): screens reload like after a band save. */
-    dataChanged: () => setState((st) => ({ ...st, savedVersion: st.savedVersion + 1 })),
+    dataChanged,
     /** Show a notification on the band (queued until the band is ready; dropped after 2 min). */
     notify: (n: OutgoingNotification) => {
       if (!session.current) return addLog('notification not sent: band not connected');

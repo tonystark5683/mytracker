@@ -18,7 +18,7 @@ function fakeServer() {
       for (const k of Object.keys(stored)) stored[k].push(...b[k]);
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     }
-    return { ok: true, status: 200, json: async () => ({ ...stored, next: 1234, more: false }) };
+    return { ok: true, status: 200, json: async () => ({ ...stored, cursor: 'c1', more: false }) };
   };
   return { fetchFn, stored, calls, setOffline: (v: boolean) => (offline = v) };
 }
@@ -80,9 +80,9 @@ describe('download for the iPad (D-071)', () => {
     await uploadPending(phone, { apiUrl: 'https://api', getToken: token, fetchFn: srv.fetchFn });
     expect(await downloadNew(ipad, { apiUrl: 'https://api', getToken: token, fetchFn: srv.fetchFn })).toEqual({ received: 2 });
     expect(await ipad.getFirstAsync<{ n: number }>('SELECT steps AS n FROM steps')).toEqual({ n: 46 });
-    expect(srv.calls.at(-1)?.url).toBe('https://api/api/records?since=0');
+    expect(srv.calls.at(-1)?.url).toBe('https://api/api/records?cursor=');
     await downloadNew(ipad, { apiUrl: 'https://api', getToken: token, fetchFn: srv.fetchFn });
-    expect(srv.calls.at(-1)?.url).toBe('https://api/api/records?since=1234');
+    expect(srv.calls.at(-1)?.url).toBe('https://api/api/records?cursor=c1');
     expect(await uploadPending(ipad, { apiUrl: 'https://api', getToken: token, fetchFn: srv.fetchFn })).toEqual({ sent: 0 });
   });
 });

@@ -20,6 +20,23 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-008: Cycle 6 review: sync could skip, loop, block or lock out (8 findings + 1 minor)
+- Found: 2026-12-27, cycle 6, `/code-review` (medium) on `main...feature/backend-ipad`; `/security-review` found no vulnerabilities
+- Status: Fixed (2026-12-27)
+- Feature: [data-sync](../features/data-sync.md)
+- Findings and fixes:
+  1. iPad paging could skip rows (one time cursor across four collections; many rows in one millisecond). Fix: opaque cursor per collection with (time, id) of the last row sent.
+  2. Rows still being written during an iPad read could be missed. Fix: once caught up, the cursor steps back 60 s (re-downloading a minute is harmless: saves are idempotent).
+  3. Sync re-ran on every render (unstable `dataChanged` / `getToken`). Fix: stable callback + ref.
+  4. The v5 migration wasn't crash-safe (duplicate column on the next launch). Fix: add each `uploaded` column only if missing.
+  5. A row changed during an upload could be marked uploaded with old values on the server. Fix: mark only rows where every sent column still matches.
+  6. One invalid record made every upload fail with 400. Fix: the server skips invalid records and reports `skipped`.
+  7. One incomplete server record could make every iPad download fail. Fix: the server requires the fields the phone stores as NOT NULL; the app also skips incomplete rows.
+  8. Keep-awake ping also needed NODE_ENV=production (undocumented). Fix: starts whenever API_URL is set.
+  9. (minor) No rate limit. Fix: 120 data requests per minute per signed-in user (express-rate-limit).
+- Security-review note applied: server error logs show only the error name/code/message, never the failed records.
+- Guarded by: backend tests (skip invalid, paging with limit 7 over 30 same-ms rows, rate limit, bad/evil cursor) and app tests (crash-safe migration, cursor URL).
+
 ### BUG-007: Cycle 5 review: alerts could be lost or stop (8 findings)
 - Found: 2026-12-27, cycle 5 task 8, `/code-review` (medium) on `main...feature/alerts-sync`
 - Status: Fixed in code (2026-12-27); Swift checked by the next build; calls checked on the iPhone with the call test (on hold, D-069)

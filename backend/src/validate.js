@@ -1,6 +1,7 @@
 /**
  * Input checks for uploads (never trust the client). Unknown fields are dropped; numbers must be
- * finite; strings are short; a batch has a size limit. Returns cleaned records or an error message.
+ * finite; strings are short; a batch has a size limit. Invalid records are SKIPPED (counted), so one
+ * bad row can't block every later upload (BUG-008). Fields the phone stores as NOT NULL are required.
  */
 export const MAX_BATCH = 5000;
 
@@ -12,7 +13,9 @@ const shapes = {
   steps: (r) => {
     const startMs = num(r.startMs);
     if (startMs === null) return null;
-    return { startMs, steps: opt(r.steps), walk: opt(r.walk), run: opt(r.run), meters: opt(r.meters), kcal: opt(r.kcal), durationMs: opt(r.durationMs) };
+    const f = { steps: num(r.steps), walk: num(r.walk), run: num(r.run), meters: num(r.meters), kcal: num(r.kcal), durationMs: num(r.durationMs) };
+    if (Object.values(f).some((v) => v === null)) return null;
+    return { startMs, ...f };
   },
   vitals: (r) => {
     const type = num(r.type);
@@ -22,8 +25,10 @@ const shapes = {
   },
   sleepEpisodes: (r) => {
     const id = str(r.id, 128);
-    if (id === null) return null;
-    return { id, startMs: opt(r.startMs), endMs: opt(r.endMs), score: opt(r.score) };
+    const startMs = num(r.startMs);
+    const endMs = num(r.endMs);
+    if (id === null || startMs === null || endMs === null) return null;
+    return { id, startMs, endMs, score: opt(r.score) };
   },
   sleepStages: (r) => {
     const sleepId = str(r.sleepId, 128);
@@ -38,6 +43,7 @@ export function cleanBatch(body) {
   if (!body || typeof body !== 'object') return { error: 'Body must be a JSON object' };
   const out = {};
   let total = 0;
+  let skipped = 0;
   for (const [key, shape] of Object.entries(shapes)) {
     const list = body[key] ?? [];
     if (!Array.isArray(list)) return { error: `${key} must be an array` };
@@ -45,11 +51,11 @@ export function cleanBatch(body) {
     if (total > MAX_BATCH) return { error: `At most ${MAX_BATCH} records per upload` };
     const cleaned = [];
     for (const r of list) {
-      const c = r && typeof r === 'object' ? shape(r) : null;
-      if (!c) return { error: `Invalid record in ${key}` };
-      cleaned.push(c);
+      const c = r && typeof r === 'object' && !Array.isArray(r) ? shape(r) : null;
+      if (c) cleaned.push(c);
+      else skipped += 1;
     }
     out[key] = cleaned;
   }
-  return { batch: out };
+  return { batch: out, skipped };
 }

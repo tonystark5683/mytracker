@@ -26,6 +26,11 @@ export function ServerSyncProvider({ db, children }: { db: HealthDb; children: R
   const { dataChanged } = band;
   const [status, setStatus] = useState<SyncStatus>({ lastSyncAt: null, lastError: null, waiting: 0, running: false });
   const running = useRef(false);
+  // Keep the latest getToken in a ref so syncNow stays the same function across renders (BUG-008).
+  const tokenRef = useRef(getToken);
+  useEffect(() => {
+    tokenRef.current = getToken;
+  }, [getToken]);
 
   const countWaiting = useCallback(async () => {
     const r = await db.getFirstAsync<{ n: number }>(
@@ -39,7 +44,7 @@ export function ServerSyncProvider({ db, children }: { db: HealthDb; children: R
     if (running.current || !isSignedIn) return;
     running.current = true;
     setStatus((s) => ({ ...s, running: true }));
-    const deps = { apiUrl: API_URL, getToken: () => getToken() };
+    const deps = { apiUrl: API_URL, getToken: () => tokenRef.current() };
     try {
       if (IS_IPAD) {
         const { received } = await downloadNew(db, deps);
@@ -56,7 +61,7 @@ export function ServerSyncProvider({ db, children }: { db: HealthDb; children: R
     } finally {
       running.current = false;
     }
-  }, [db, getToken, isSignedIn, countWaiting, dataChanged]);
+  }, [db, isSignedIn, countWaiting, dataChanged]);
 
   // On open and whenever the app comes back to the screen.
   useEffect(() => {

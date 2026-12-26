@@ -65,14 +65,13 @@ export async function migrate(db: HealthDb): Promise<void> {
     CREATE TABLE IF NOT EXISTS bg_activity (
       hour_ms INTEGER PRIMARY KEY, messages INTEGER NOT NULL, wakes INTEGER NOT NULL, connected_ms INTEGER NOT NULL);
   `);
-  // v5: "uploaded to the server" marker per record (Cycle 6). Not idempotent, so only once.
+  // v5: "uploaded to the server" marker per record (Cycle 6). Each column is added only if it's
+  // missing, so a launch interrupted half-way through can't lock the app out (BUG-008).
   if (version < 5) {
-    await db.execAsync(`
-      ALTER TABLE steps ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE vitals ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE sleep_episodes ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE sleep_stages ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;
-    `);
+    for (const table of ['steps', 'vitals', 'sleep_episodes', 'sleep_stages']) {
+      const has = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pragma_table_info('${table}') WHERE name = 'uploaded'`);
+      if (!has?.n) await db.execAsync(`ALTER TABLE ${table} ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0;`);
+    }
   }
   await db.execAsync(`PRAGMA user_version = ${VERSION};`);
 }

@@ -139,3 +139,14 @@ describe('background activity counter (Cycle 4)', () => {
     expect(await activitySince(await freshDb(), day)).toEqual({ messages: 0, wakes: 0, connectedMs: 0, hours: 0 });
   });
 });
+
+describe('migration v5 is crash-safe (BUG-008)', () => {
+  it('finishes when an earlier launch added only some of the new columns', async () => {
+    const db = nodeDb();
+    await migrate(db);
+    // Pretend a launch was killed after adding the column to `steps` only.
+    await db.execAsync(`PRAGMA user_version = 4;`);
+    await migrate(db);
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 5 });
+  });
+});
