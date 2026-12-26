@@ -3,13 +3,14 @@
  * Native side moves bytes; BandSession decides what to send (decision D-025).
  * Feature doc: .claude/features/band-connection.md
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, createElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import Fit3Ble, { type BluetoothState, type ConnectionEvent, type Fit3Device } from '../../modules/fit3-ble';
 import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { type BandEvent, BandSession, type Output, type SetupStage } from './protocol/session';
+import { type HealthDb, saveRecords } from '../health/store';
 
 export type LogLine = { at: number; text: string };
 
@@ -27,6 +28,8 @@ export type BandLinkState = {
   healthReady: boolean;
   stepsToday: number | null;
   lastSyncAt: number | null;
+  /** Goes up each time health records are saved: screens reload from the store. */
+  savedVersion: number;
   log: LogLine[];
 };
 
@@ -45,6 +48,7 @@ const initial = (available: boolean): BandLinkState => ({
   healthReady: false,
   stepsToday: null,
   lastSyncAt: null,
+  savedVersion: 0,
   log: [],
 });
 
@@ -59,7 +63,13 @@ const startOfToday = () => {
   return d.getTime();
 };
 
-export function useBandLink() {
+/** With a database, health records are saved before the band gets its ack (D-036). */
+function logLine(e: Extract<BandEvent, { type: 'log' }>): string {
+  const body = e.hex.length > 96 ? `${e.hex.slice(0, 96)}… (${e.hex.length / 2} B)` : e.hex;
+  return `${e.direction === 'rx' ? '←' : '→'} ${e.service} ${body}`;
+}
+
+export function useBandLink(db: HealthDb | null = null) {
   const [state, setState] = useState<BandLinkState>(() => initial(Fit3Ble !== null));
   const session = useRef<BandSession | null>(null);
   const writeChain = useRef<Promise<void>>(Promise.resolve());
@@ -70,11 +80,23 @@ export function useBandLink() {
     setState((s) => ({ ...s, log: [...s.log.slice(-(MAX_LOG - 1)), { at: Date.now(), text }] }));
   }, []);
 
+  /** Queue frames to the band, strictly in order. */
+  const sendWrites = useCallback(
+    (writes: Bytes[]) => {
+      for (const frame of writes) {
+        writeChain.current = writeChain.current
+          .then(() => Fit3Ble?.write(hex(frame)))
+          .catch((e: unknown) => addLog(`write failed: ${String(e)}`));
+      }
+    },
+    [addLog],
+  );
+
   const handleEvent = useCallback(
     (e: BandEvent) => {
       switch (e.type) {
         case 'log':
-          addLog(`${e.direction === 'rx' ? '←' : '→'} ${e.service} ${e.hex.length > 96 ? `${e.hex.slice(0, 96)}… (${e.hex.length / 2} B)` : e.hex}`);
+          addLog(logLine(e));
           break;
         case 'handshake':
           addLog(`handshake OK, transport MTU ${e.transportMtu}`);
@@ -105,26 +127,38 @@ export function useBandLink() {
         case 'steps':
           patch({ stepsToday: totalSteps(e.all, startOfToday()), lastSyncAt: Date.now() });
           break;
+        case 'health-records': {
+          if (!db) break;
+          const s = session.current;
+          const { batch, steps, vitals, sleepEpisodes, sleepStages } = e;
+          saveRecords(db, { steps, vitals, sleepEpisodes, sleepStages }, Date.now())
+            .then(() => {
+              // Ack only on the session that sent it; a new connection gets the data again.
+              if (s && s === session.current) {
+                const out = s.confirmRecords(batch);
+                sendWrites(out.writes);
+                for (const ev of out.events) if (ev.type === 'log') addLog(logLine(ev));
+              }
+              setState((st) => ({ ...st, savedVersion: st.savedVersion + 1, lastSyncAt: Date.now() }));
+            })
+            .catch((err: unknown) => addLog(`save failed, band will resend: ${String(err)}`));
+          break;
+        }
         case 'error':
           addLog(`error: ${e.message}`);
           break;
       }
     },
-    [addLog, patch],
+    [addLog, patch, db, sendWrites],
   );
 
   /** Send BandSession's writes in order and turn its events into screen state. */
   const apply = useCallback(
     (out: Output) => {
-      for (const w of out.writes) {
-        const frame: Bytes = w;
-        writeChain.current = writeChain.current
-          .then(() => Fit3Ble?.write(hex(frame)))
-          .catch((e: unknown) => addLog(`write failed: ${String(e)}`));
-      }
+      sendWrites(out.writes);
       for (const e of out.events) handleEvent(e);
     },
-    [addLog, handleEvent],
+    [sendWrites, handleEvent],
   );
 
   useEffect(() => {
@@ -143,7 +177,7 @@ export function useBandLink() {
         addLog(`connection: ${c.state}${message ? ` (${message})` : ''}`);
         if (c.state === 'ready') {
           // A fresh session per connection; the band starts with its handshake.
-          session.current = new BandSession(clock);
+          session.current = new BandSession(clock, undefined, { ackAfterSave: db !== null });
           writeChain.current = Promise.resolve();
           patch({ connection: 'ready', message: null, setup: 'waiting-handshake', scanning: false });
           addLog(`ready (max write ${c.maxWriteWithResponse} B)`);
@@ -169,7 +203,7 @@ export function useBandLink() {
     ];
     ble.bluetoothState().then((bluetooth) => patch({ bluetooth })).catch(() => {});
     return () => subs.forEach((sub) => sub.remove());
-  }, [addLog, apply, patch]);
+  }, [addLog, apply, patch, db]);
 
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;
@@ -194,4 +228,19 @@ export function useBandLink() {
     readSteps: () => run((s) => s.requestHealthData()),
     logText: () => state.log.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'),
   };
+}
+
+export type BandLink = ReturnType<typeof useBandLink>;
+
+const BandContext = createContext<BandLink | null>(null);
+
+/** One band connection shared by every screen. */
+export function BandProvider({ db, children }: { db: HealthDb | null; children: ReactNode }) {
+  return createElement(BandContext.Provider, { value: useBandLink(db) }, children);
+}
+
+export function useBand(): BandLink {
+  const link = useContext(BandContext);
+  if (!link) throw new Error('useBand must be used inside <BandProvider>');
+  return link;
 }

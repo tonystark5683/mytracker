@@ -3,7 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PopHero } from '@/components/ui/pop-hero';
 import { PunchButton } from '@/components/ui/punch-button';
-import { useBandLink } from '@/band/band-link';
+import { useBand } from '@/band/band-link';
 import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
 
 /**
@@ -13,7 +13,7 @@ import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
  */
 export default function BandLabScreen() {
   const t = useMidnightPop();
-  const band = useBandLink();
+  const band = useBand();
   const s = band.state;
   const connected = s.connection === 'ready';
 
