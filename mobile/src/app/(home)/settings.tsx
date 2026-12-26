@@ -2,7 +2,7 @@ import { useClerk, useUser } from '@clerk/expo';
 import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useBand } from '@/band/band-link';
@@ -170,34 +170,64 @@ function Button({ label, onPress, danger }: { label: string; onPress: () => void
   );
 }
 
-/** A number saved to the phone's settings table when you leave the field. Out-of-range values aren't saved. */
+/**
+ * A number saved to the phone's settings table when you leave the field, or leave the page
+ * while still typing. Out-of-range values aren't saved.
+ */
 function NumberField({ settingKey, label, unit, min, max, decimals }: { settingKey: string; label: string; unit: string; min: number; max: number; decimals?: boolean }) {
   const t = useMidnightPop();
   const db = useSQLiteContext();
-  const [text, setText] = useState('');
+  const [text, setTextState] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef('');
+  const dirty = useRef(false);
+  const mounted = useRef(true);
+
+  const setText = (v: string) => {
+    latest.current = v;
+    dirty.current = true;
+    setTextState(v);
+  };
+
+  /** Validate and save `value`; returns an error message or null. */
+  const save = useCallback(
+    (value: string): string | null => {
+      const trimmed = value.trim().replace(',', '.');
+      if (trimmed === '') {
+        setSetting(db, settingKey, null).catch(() => {});
+        dirty.current = false;
+        return null;
+      }
+      const n = Number(trimmed);
+      if (!Number.isFinite(n) || n < min || n > max || (!decimals && !Number.isInteger(n))) {
+        return `Enter ${decimals ? 'a number' : 'a whole number'} from ${min} to ${max}`;
+      }
+      setSetting(db, settingKey, String(n)).catch(() => {});
+      dirty.current = false;
+      return null;
+    },
+    [db, settingKey, min, max, decimals],
+  );
 
   useEffect(() => {
+    mounted.current = true;
     getSetting(db, settingKey)
-      .then((v) => setText(v ?? ''))
+      .then((v) => {
+        // Don't replace what the user has already started typing.
+        if (mounted.current && !dirty.current) {
+          latest.current = v ?? '';
+          setTextState(v ?? '');
+        }
+      })
       .catch(() => {});
-  }, [db, settingKey]);
+    return () => {
+      mounted.current = false;
+      // Leaving the page with an unsaved edit: save it now.
+      if (dirty.current) save(latest.current);
+    };
+  }, [db, settingKey, save]);
 
-  const save = () => {
-    const trimmed = text.trim().replace(',', '.');
-    if (trimmed === '') {
-      setError(null);
-      setSetting(db, settingKey, null).catch(() => {});
-      return;
-    }
-    const n = Number(trimmed);
-    if (!Number.isFinite(n) || n < min || n > max || (!decimals && !Number.isInteger(n))) {
-      setError(`Enter ${decimals ? 'a number' : 'a whole number'} from ${min} to ${max}`);
-      return;
-    }
-    setError(null);
-    setSetting(db, settingKey, String(n)).catch(() => setError("Couldn't save"));
-  };
+  const onEndEditing = () => setError(save(latest.current));
 
   return (
     <View>
@@ -207,7 +237,7 @@ function NumberField({ settingKey, label, unit, min, max, decimals }: { settingK
           <TextInput
             value={text}
             onChangeText={setText}
-            onEndEditing={save}
+            onEndEditing={onEndEditing}
             keyboardType={decimals ? 'decimal-pad' : 'number-pad'}
             placeholder="—"
             placeholderTextColor={t.mute}

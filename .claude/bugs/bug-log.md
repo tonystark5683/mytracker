@@ -20,6 +20,18 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-005: Code review of Cycle 2 task 4 + reliability fixes (5 findings)
+- Found: 2026-12-26, cycle 2 task 7, `/code-review` (medium) on `main...feature/today-screen`; all five confirmed in the code
+- Status: Fixed in code (2026-12-26); device check with the owner
+- Feature: [band-connection](../features/band-connection.md), [health-data](../features/health-data.md)
+- Findings and fixes:
+  1. **Reconnect loop:** the auto-reconnect effect re-ran whenever the link became idle, so a failed connect (refused pairing, missing service) retried at once, forever (battery). Fix: reconnect only when the remembered band loads, Bluetooth turns on, or the app returns to the foreground; never in reaction to a failure.
+  2. **Disconnect didn't stick:** the same effect reconnected right after the user tapped Disconnect. Fix: a "user stopped" flag, cleared by Connect or pull-to-refresh.
+  3. **Fatal crashes not saved:** the global handler wrote the crash log asynchronously and then let React Native close the app. Fix: fatal errors are written with expo-sqlite's synchronous `runSync` first.
+  4. **Pull-to-refresh / Reconnect did nothing while connecting** (and when connected but the health channel wasn't ready). Fix: `sync()` asks for data whenever a session exists (the session re-sends its probe if needed) and otherwise re-issues the connect request.
+  5. **Personal info lost on back:** values saved only on end-editing, and the initial load could overwrite typed text. Fix: save on leaving the page if edited; don't apply the loaded value once the user has typed.
+- Guarded by: golden rule 10; device checks (Disconnect stays disconnected; decline pairing → no loop; type weight then tap back → kept).
+
 ### BUG-004: Code review of Cycle 1 (6 findings)
 - Found: 2026-12-26, cycle 1 task 7, `/code-review` (medium) on `main...feature/band-link-proof`; all six checked against the code
 - Status: Fixed in code (2026-12-26); Swift parts wait for the GitHub build and an iPhone re-test

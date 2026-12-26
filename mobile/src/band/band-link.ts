@@ -262,19 +262,28 @@ export function useBandLink(db: HealthDb | null = null) {
     [addLog],
   );
 
-  // Reconnect by itself when Bluetooth is on, and again whenever the app comes back to the screen.
-  // iOS keeps a connect request waiting until the band is in range, so one request is enough.
+  // Reconnect by itself (D-046) at three moments only: the remembered band is loaded, Bluetooth
+  // turns on, or the app comes back to the screen. Never as a reaction to a failure, so a refused
+  // pairing can't loop (golden rule 10). iOS keeps one connect request waiting until the band is near.
+  // After the user taps Disconnect, stay disconnected until they connect or pull to refresh.
   const { remembered, bluetooth, connection } = state;
   const idle = connection === 'idle' || connection === 'disconnected' || connection === 'failed';
+  const idleRef = useRef(idle);
+  const userStopped = useRef(false);
   useEffect(() => {
-    if (!remembered || bluetooth !== 'poweredOn' || !idle) return;
-    connectTo(remembered);
+    idleRef.current = idle;
+  }, [idle]);
+  useEffect(() => {
+    if (!remembered || bluetooth !== 'poweredOn') return;
+    const tryConnect = () => {
+      if (idleRef.current && !userStopped.current) connectTo(remembered);
+    };
+    tryConnect();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') connectTo(remembered);
+      if (s === 'active') tryConnect();
     });
     return () => sub.remove();
-    // Re-run only when the band, Bluetooth power or idle-ness changes, not on every log line.
-  }, [remembered, bluetooth, idle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [remembered, bluetooth, connectTo]);
 
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;
@@ -295,11 +304,17 @@ export function useBandLink(db: HealthDb | null = null) {
     },
     stopScan: stopScanning,
     watchLog,
-    connect: (id: string) => connectTo({ id, name: state.devices.find((d) => d.id === id)?.name ?? 'Galaxy Fit3' }),
+    connect: (id: string) => {
+      userStopped.current = false;
+      connectTo({ id, name: state.devices.find((d) => d.id === id)?.name ?? 'Galaxy Fit3' });
+    },
     /** Today's pull-to-refresh: ask for new data, or reconnect first. */
     sync: () => {
-      if (session.current && state.healthReady) apply(session.current.requestHealthData());
-      else if (state.remembered && idle) connectTo(state.remembered);
+      userStopped.current = false;
+      // Connected: ask for data (the session re-sends its health probe if the channel isn't ready).
+      if (session.current) apply(session.current.requestHealthData());
+      // Not connected, or stuck connecting: (re)issue the connect request.
+      else if (state.remembered) connectTo(state.remembered);
     },
     /** Stop reconnecting to this band (Settings). */
     forgetBand: async () => {
@@ -308,7 +323,10 @@ export function useBandLink(db: HealthDb | null = null) {
       patch({ remembered: null });
       await Fit3Ble?.disconnect().catch(() => {});
     },
-    disconnect: () => Fit3Ble?.disconnect().catch(() => {}),
+    disconnect: () => {
+      userStopped.current = true;
+      Fit3Ble?.disconnect().catch(() => {});
+    },
     syncTime: () => run((s) => s.syncTime()),
     readBattery: () => run((s) => s.requestBattery()),
     readSteps: () => run((s) => s.requestHealthData()),

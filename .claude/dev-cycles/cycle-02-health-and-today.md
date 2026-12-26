@@ -67,7 +67,7 @@ Out of scope (later): Heart/Sleep/Steps detail screens, backend + MongoDB, iPad,
 
 - Unit tests:
 - Device checks (iPhone XR + band), with what was seen:
-- `/code-review` findings and fixes:
+- `/code-review` findings and fixes: task 4 branch review: 5 findings (BUG-005: reconnect loop, Disconnect not sticking, fatal crash not saved, sync doing nothing while connecting, personal info lost on back), all fixed. `/security-review`: no vulnerabilities; notes: shared error log may contain messages/dev file paths (skim before posting publicly), band iOS id stored on the phone (not a secret), sign-out keeps local data.
 
 ## Docs updated
 

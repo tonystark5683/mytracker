@@ -32,7 +32,16 @@ export default function HomeLayout() {
 /** The band connection saves health data to the phone's database before acking the band. */
 function BandWithStore({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
-  useEffect(() => attachCrashLog(db), [db]);
+  useEffect(
+    () =>
+      attachCrashLog(db, (e) => {
+        db.runSync(
+          'INSERT INTO app_errors (at_ms, place, message, stack) VALUES (?, ?, ?, ?)',
+          e.atMs, e.where.slice(0, 100), e.message.slice(0, 1000), e.stack?.slice(0, 4000) ?? null,
+        );
+      }),
+    [db],
+  );
   return <BandProvider db={db}>{children}</BandProvider>;
 }
 
