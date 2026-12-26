@@ -80,3 +80,17 @@ export function parseBattery(message: Bytes): Battery | null {
   }
   return percent !== null && charging !== null ? { percent, charging: charging !== 0 } : null;
 }
+
+/**
+ * Media service (9): the band reports its screen state with REQ_MEDIA_CHANGED `01 01 <state>`
+ * (0 closed, 1 visible, 2 always-on display). Ported from yuriyurin/Fit3-App Fit3MediaCodec.kt
+ * (GPL-3.0-only): "Samsung echoes this state" with RSP_MEDIA_CHANGED (id 23) `57 01 01 <state>`. D-056.
+ */
+export function mediaChangedState(message: Bytes): number | null {
+  if (message.length < 3 || message[0] !== 0x01 || message[1] !== 0x01 || message[2] > 2) return null;
+  return message[2];
+}
+
+export function mediaChangedReply(state: number): Bytes {
+  return Uint8Array.of(0x57, 0x01, 0x01, Math.max(0, Math.min(2, state)));
+}

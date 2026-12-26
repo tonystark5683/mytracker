@@ -21,7 +21,13 @@ export type Fit3BleEvents = {
   onDevice: (e: Fit3Device) => void;
   onConnection: (e: ConnectionEvent) => void;
   onData: (e: { hex: string }) => void;
+  /** CallKit: a call is ringing / was answered / ended after answering / was missed. */
+  onCall: (e: { event: 'ringing' | 'answered' | 'ended' | 'missed' }) => void;
+  /** The "Send to band" Shortcuts action ran. */
+  onShortcut: (e: ShortcutRequest) => void;
 };
+
+export type ShortcutRequest = { title?: string; message?: string; app?: 'messages' | 'mail' | 'phone' | 'other' };
 
 declare class Fit3BleModule extends NativeModule<Fit3BleEvents> {
   bluetoothState(): Promise<BluetoothState>;
@@ -31,6 +37,9 @@ declare class Fit3BleModule extends NativeModule<Fit3BleEvents> {
   disconnect(): Promise<void>;
   /** Queue one frame (lowercase hex). Frames are written in order. */
   write(hex: string): Promise<void>;
+  setCallAlerts(on: boolean): void;
+  setKeepAlive(on: boolean): void;
+  takeShortcuts(): Promise<ShortcutRequest[]>;
 }
 
 export default requireOptionalNativeModule<Fit3BleModule>('Fit3Ble');

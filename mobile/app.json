@@ -14,7 +14,8 @@
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "MyTracker connects to your Galaxy Fit3 over Bluetooth to read your steps, heart rate and sleep, and to send alerts to the band.",
         "UIBackgroundModes": [
-          "bluetooth-central"
+          "bluetooth-central",
+          "audio"
         ],
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -50,14 +51,7 @@
         }
       ],
       "expo-sqlite",
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "ccacheEnabled": true
-          }
-        }
-      ]
+      "./plugins/with-send-to-band-intent"
     ],
     "experiments": {
       "typedRoutes": true,

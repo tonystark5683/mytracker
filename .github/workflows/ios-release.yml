@@ -1,0 +1,112 @@
+# Builds an UNSIGNED iOS **Release** build of MyTracker (D-055): the JavaScript is bundled inside
+# the app, so it works anywhere, without the PC's dev server. Installed with Sideloadly like the
+# dev build (free Apple ID, 7-day signature). Runs when started by hand (Actions → Run workflow, once
+# this file is on main), or when this workflow file itself changes on a feature branch.
+# Plan: .claude/dev-cycles/cycle-04-reliability-battery.md (task 3).
+name: iOS unsigned release build
+
+# Builds start only when asked (D-066): Actions tab → Run workflow, or
+# `gh workflow run <file> --ref <branch>`. Most changes are JavaScript and need no build.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26-intel  # D-041
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      # The bundle step reads EXPO_PUBLIC_* variables (D-059). A publishable key, public by design.
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Clerk publishable key secret is set
+        run: |
+          case "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" in
+            pk_*) echo "Clerk publishable key present" ;;
+            *) echo "::error::Repository secret EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is missing"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # CocoaPods download cache (D-043). Compiler cache (ccache) removed (D-068): installing it
+      # with Homebrew on the Intel runner hung or took 10+ min, costing more than it saved.
+      - name: CocoaPods download cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods
+          key: cocoapods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: cocoapods-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Select newest Xcode (Expo SDK 58 needs Xcode 26.4+)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test -- --ci
+
+      - name: Generate the iOS project (prebuild + CocoaPods)
+        run: npx expo prebuild --platform ios --clean
+
+      - name: Build Release for device without signing
+        run: |
+          xcodebuild \
+            -workspace ios/MyTracker.xcworkspace \
+            -scheme MyTracker \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning: .*Fit3|BUILD (SUCCEEDED|FAILED)" xcodebuild.log || true
+          test "${status:-0}" -eq 0
+          grep -q "BUILD SUCCEEDED" xcodebuild.log
+          APP=build/Build/Products/Release-iphoneos/MyTracker.app
+          test -f "$APP/MyTracker"
+          # The JavaScript must be inside the app (that's the point of a Release build).
+          test -f "$APP/main.jsbundle"
+          ls -lh "$APP/main.jsbundle"
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-release-log
+          path: mobile/xcodebuild.log
+          if-no-files-found: ignore
+
+      - name: Package MyTracker-release.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MyTracker.app Payload/
+          zip -qry MyTracker-release.ipa Payload
+          ls -lh MyTracker-release.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTracker-release-ipa
+          path: mobile/MyTracker-release.ipa
+          retention-days: 7  # security review: public repo artifacts are downloadable; 7 days is enough to install

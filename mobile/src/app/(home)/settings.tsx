@@ -3,12 +3,12 @@ import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useBand } from '@/band/band-link';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOALS } from '@/health/goals';
-import { type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
+import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
@@ -73,12 +73,16 @@ export default function SettingsScreen() {
         )}
       </CalmCard>
 
+      <AlertsCard />
+
       <CalmCard title="Personal health info">
         <Text style={[styles.note, { color: t.mute }]}>Stored only on this phone. Used later for more accurate distance and calories.</Text>
         <NumberField settingKey="profile.heightCm" label="Height" unit="cm" min={100} max={250} />
         <NumberField settingKey="profile.weightKg" label="Weight" unit="kg" min={25} max={300} decimals />
         <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
       </CalmCard>
+
+      <BackgroundCard />
 
       <ErrorLogCard />
 
@@ -90,6 +94,86 @@ export default function SettingsScreen() {
         </Text>
       </CalmCard>
     </ScrollView>
+  );
+}
+
+/** Alerts on the band (Cycle 5): test buzz, call alerts, keep-alive, and how to set up Shortcuts. */
+function AlertsCard() {
+  const t = useMidnightPop();
+  const band = useBand();
+  const calls = useSettingSwitch('alerts.calls', true, band.setCallAlerts);
+  const keepAlive = useSettingSwitch('alerts.keepAlive', false, band.setKeepAlive);
+  return (
+    <CalmCard title="Alerts on the band">
+      <Button label="Send a test buzz" onPress={band.testBuzz} />
+      <ToggleRow label="Call alerts" hint="Band shows 'Incoming call' (iOS hides who's calling)" value={calls.value} onChange={calls.set} />
+      <ToggleRow
+        label="Keep running for call alerts"
+        hint="Calls reach the band only while MyTracker runs. This keeps it running in the background with silent audio, which uses more battery."
+        value={keepAlive.value}
+        onChange={keepAlive.set}
+      />
+      <Text style={[styles.note, { color: t.mute }]}>
+        Messages and Mail: open the Shortcuts app → Automation → + → Message (or Email) → choose senders → Run Immediately → add the action
+        &quot;Send to band&quot; (MyTracker) with the sender as Title and the message as Message.
+      </Text>
+    </CalmCard>
+  );
+}
+
+/** A yes/no setting stored in the phone's settings table. */
+function useSettingSwitch(key: string, fallback: boolean, apply: (on: boolean) => void) {
+  const db = useSQLiteContext();
+  const [value, setValue] = useState(fallback);
+  useEffect(() => {
+    getSetting(db, key)
+      .then((v) => v !== null && setValue(v === '1'))
+      .catch(() => {});
+  }, [db, key]);
+  // `apply` stores the setting and switches the native feature.
+  const set = (v: boolean) => {
+    setValue(v);
+    apply(v);
+  };
+  return { value, set };
+}
+
+function ToggleRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
+  const t = useMidnightPop();
+  return (
+    <View style={styles.toggleRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowLabel, { color: t.text }]}>{label}</Text>
+        <Text style={[styles.note, { color: t.mute }]}>{hint}</Text>
+      </View>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.card2 }} accessibilityLabel={label} />
+    </View>
+  );
+}
+
+/** What the app did in the background in the last 24 h (Cycle 4): band messages, wake-ups, time connected. */
+function BackgroundCard() {
+  const t = useMidnightPop();
+  const db = useSQLiteContext();
+  const [a, setA] = useState<(Activity & { hours: number }) | null>(null);
+  const [since] = useState(() => Date.now() - 24 * 3_600_000);
+
+  useEffect(() => {
+    activitySince(db, since)
+      .then(setA)
+      .catch(() => {});
+  }, [db, since]);
+
+  const hours = a ? a.connectedMs / 3_600_000 : 0;
+  return (
+    <CalmCard title="Background activity (24 h)">
+      <Row label="Connected in background" value={a ? `${Math.floor(hours)}h ${String(Math.round((hours % 1) * 60)).padStart(2, '0')}m` : '—'} />
+      <Row label="Band messages" value={a ? a.messages.toLocaleString('en-US') : '—'} />
+      <Row label="Wake-ups" value={a ? `${a.wakes.toLocaleString('en-US')}${hours >= 1 ? ` (${Math.round(a.wakes / hours)}/h)` : ''}` : '—'} />
+      <Text style={[styles.note, { color: t.mute }]}>
+        Counted while MyTracker is in the background and still connected to the band. Each wake-up costs a little battery.
+      </Text>
+    </CalmCard>
   );
 }
 
@@ -258,6 +342,7 @@ const styles = StyleSheet.create({
   rowLabel: { fontFamily: Font.semibold, fontSize: 16 },
   rowValue: { fontFamily: Font.medium, fontSize: 15, flexShrink: 1, textAlign: 'right' },
   note: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   button: { minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: Font.bold, fontSize: 16 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
