@@ -43,26 +43,8 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      # Compiler cache (D-043). Installed directly: hendrikmuhs/ccache-action hung for 45+ min on the
-      # Intel runner (Homebrew updating itself), so auto-update is off and the step has a time limit.
-      - name: Install ccache
-        timeout-minutes: 10
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
-        run: |
-          command -v ccache || brew install ccache
-          ccache --version | head -1
-          echo "CCACHE_DIR=$HOME/Library/Caches/ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
-
-      - name: Compiler cache folder
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Caches/ccache
-          key: ios-ccache-release-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: ios-ccache-release-${{ runner.os }}-${{ runner.arch }}-
-
+      # CocoaPods download cache (D-043). Compiler cache (ccache) removed (D-068): installing it
+      # with Homebrew on the Intel runner hung or took 10+ min, costing more than it saved.
       - name: CocoaPods download cache
         uses: actions/cache@v4
         with:
@@ -89,10 +71,7 @@ jobs:
         run: npx expo prebuild --platform ios --clean
 
       - name: Build Release for device without signing
-        env:
-          CCACHE_COMPILERCHECK: content
         run: |
-          ccache --zero-stats || true
           xcodebuild \
             -workspace ios/MyTracker.xcworkspace \
             -scheme MyTracker \
@@ -110,7 +89,6 @@ jobs:
           # The JavaScript must be inside the app (that's the point of a Release build).
           test -f "$APP/main.jsbundle"
           ls -lh "$APP/main.jsbundle"
-          ccache -s || true
 
       - name: Upload build log on failure
         if: failure()

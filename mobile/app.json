@@ -51,14 +51,6 @@
         }
       ],
       "expo-sqlite",
-      [
-        "expo-build-properties",
-        {
-          "ios": {
-            "ccacheEnabled": true
-          }
-        }
-      ],
       "./plugins/with-send-to-band-intent"
     ],
     "experiments": {
