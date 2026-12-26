@@ -72,7 +72,7 @@ describe('BandSession: full conversation with a fake band', () => {
   it('after UserAgreement: reports setup, asks battery, probes health', () => {
     const out = feed(s, band.frames(1, Uint8Array.of(0x44)));
     expect(events(out, 'setup-complete')).toHaveLength(1);
-    expect(band.read(out)).toEqual(['settings:02', 'health:34']);
+    expect(band.read(out)).toEqual(['settings:02', 'health:34', 'notifications:0d', 'call:0801']);
     expect(s.setupStage).toBe('ready');
   });
 
@@ -206,5 +206,61 @@ describe('BandSession: media screen-state messages (D-056)', () => {
     const { band, s } = readySession();
     const out = feed(s, band.frames(Service.media, fromHex('010102')));
     expect(band.read(out)).toEqual(['media:57010102']);
+  });
+});
+
+describe('BandSession: notifications and calls (Cycle 5)', () => {
+  const note = { appId: 22, title: 'Mum', body: 'Hi', appName: 'Messages', category: 'msg', packageName: 'com.samsung.android.messaging' };
+
+  it('asks for the notification capability and enables calls after setup', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock);
+    s.onNotification(band.handshake);
+    feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    feed(s, band.frames(1, fromHex('42010102')));
+    feed(s, band.frames(1, fromHex('43015f02000301')));
+    const out = feed(s, band.frames(1, Uint8Array.of(0x44)));
+    expect(band.read(out)).toEqual(expect.arrayContaining(['notifications:0d', 'call:0801']));
+  });
+
+  it('queues notifications until the band answers the capability request, then sends them with rising sequence numbers', () => {
+    const { band, s } = readySession();
+    expect(band.read(s.sendNotification(note))).toEqual([]);
+    const out = feed(s, band.frames(Service.notifications, Uint8Array.of(0x4d, 0x02, 0x05, 0x01)));
+    const sent = band.read(out);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].startsWith('notifications:800b00010101000000')).toBe(true);
+    const next = band.read(s.sendNotification(note));
+    expect(next[0].startsWith('notifications:800b00010102000000')).toBe(true);
+  });
+
+  it('drops queued notifications older than 2 minutes; sends anyway after the capability timeout', () => {
+    let now = 1_000_000;
+    const band = fakeBand();
+    const s = new BandSession({ nowMs: () => now, utcOffsetSeconds: () => 0 });
+    s.sendNotification({ ...note, title: 'old' });
+    now += 3 * 60_000;
+    s.sendNotification({ ...note, title: 'new' });
+    const sent = band.read(s.notificationsTimeout());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain(Buffer.from('new').toString('hex'));
+  });
+
+  it('reports the band\'s acks', () => {
+    const { band, s } = readySession();
+    feed(s, band.frames(Service.notifications, Uint8Array.of(0x4d, 0x02, 0x05, 0x01)));
+    const out = feed(s, band.frames(Service.notifications, Uint8Array.of(0x40, 0x01, 0x01, 0x00, 0x00, 0x00, 0x0b, 0x01)));
+    expect(events(out, 'notification-ack')).toEqual([{ type: 'notification-ack', seq: 1, accepted: true }]);
+  });
+
+  it('call: ringing sends enable, contact and ringing; answered and ended send states; missed sends the missed-call packet', () => {
+    const { band, s } = readySession();
+    const ring = band.read(s.callRinging());
+    expect(ring[0]).toBe('call:0801');
+    expect(ring[1].startsWith('call:82070001')).toBe(true);
+    expect(ring[2]).toBe('call:0301');
+    expect(band.read(s.callAnswered())).toEqual(['call:0302']);
+    expect(band.read(s.callEnded())).toEqual(['call:0300']);
+    expect(band.read(s.callMissed())[0].startsWith('call:8603')).toBe(true);
   });
 });

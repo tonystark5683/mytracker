@@ -43,6 +43,18 @@ import {
   userAgreementRequest,
   watchInfoRequest,
 } from './messages';
+import {
+  CallState,
+  callContact,
+  callEnable,
+  callState,
+  encodeNotification,
+  isNotificationCapabilityReply,
+  missedCall,
+  type NotificationInput,
+  notificationCapabilityRequest,
+  parseNotificationAck,
+} from './alerts';
 import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
 import { parseVitals, type VitalSample } from './vitals';
 import { decodeFrame, encodeMessage, handshakeMtu, handshakeReply, isHandshakeRequest, Reassembler } from './sap';
@@ -70,9 +82,15 @@ export type BandEvent =
       sleepStages: SleepStageRecord[];
     }
   | { type: 'log'; direction: 'rx' | 'tx'; service: string; hex: string }
+  | { type: 'notification-ack'; seq: number; accepted: boolean }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
+
+/** A notification to show on the band; the session adds the sequence number and time. */
+export type OutgoingNotification = Omit<NotificationInput, 'seq' | 'millis'>;
+const MAX_QUEUED = 20;
+const QUEUE_MS = 2 * 60_000;
 
 export type Clock = { nowMs: () => number; utcOffsetSeconds: () => number };
 
@@ -92,6 +110,9 @@ export class BandSession {
   private healthProtocol: number | null = null;
   private healthReadyAnnounced = false;
   private nextBatch = 1;
+  private notificationsReady = false;
+  private notificationSeq = 0;
+  private notificationQueue: { at: number; n: OutgoingNotification }[] = [];
   private pendingAcks = new Map<number, Bytes>();
 
   constructor(
@@ -142,6 +163,7 @@ export class BandSession {
     if (whole.service === Service.oobe) this.onOobe(out, whole.message);
     else if (whole.service === Service.settings) this.onSettings(out, whole.message);
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
+    else if (whole.service === Service.notifications) this.onNotifications(out, whole.message);
     else if (whole.service === Service.media) {
       const state = mediaChangedState(whole.message);
       if (state !== null) this.send(out, Service.media, mediaChangedReply(state));
@@ -158,6 +180,69 @@ export class BandSession {
       this.send(out, Service.health, ack);
     }
     return out;
+  }
+
+  // ------------------------------------------------------------- alerts (Cycle 5)
+
+  /** Show a notification on the band. Waits (up to 2 min, 20 items) until the band is ready for them. */
+  sendNotification(n: OutgoingNotification): Output {
+    const out: Output = { writes: [], events: [] };
+    this.notificationQueue = [...this.notificationQueue.slice(-(MAX_QUEUED - 1)), { at: this.clock.nowMs(), n }];
+    if (this.notificationsReady) this.flushNotifications(out);
+    return out;
+  }
+
+  /** No capability reply in time: send anyway (Fit3Bridge does the same after 3 tries). */
+  notificationsTimeout(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.notificationsReady = true;
+    this.flushNotifications(out);
+    return out;
+  }
+
+  callRinging(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, callEnable(true));
+    this.send(out, Service.call, callContact({ name: 'Incoming call', number: '', millis: this.clock.nowMs() }));
+    this.send(out, Service.call, callState(CallState.ringing));
+    return out;
+  }
+
+  callAnswered(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, callState(CallState.answered));
+    return out;
+  }
+
+  callEnded(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, callState(CallState.ended));
+    return out;
+  }
+
+  callMissed(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, missedCall({ name: 'Missed call', number: '', millis: this.clock.nowMs() }));
+    return out;
+  }
+
+  private onNotifications(out: Output, message: Bytes): void {
+    if (isNotificationCapabilityReply(message)) {
+      this.notificationsReady = true;
+      this.flushNotifications(out);
+      return;
+    }
+    const ack = parseNotificationAck(message);
+    if (ack) out.events.push({ type: 'notification-ack', ...ack });
+  }
+
+  private flushNotifications(out: Output): void {
+    const fresh = this.notificationQueue.filter((q) => this.clock.nowMs() - q.at <= QUEUE_MS);
+    this.notificationQueue = [];
+    for (const { n } of fresh) {
+      this.notificationSeq = this.notificationSeq >= 0x7ffffffe ? 1 : this.notificationSeq + 1;
+      this.send(out, Service.notifications, encodeNotification({ ...n, seq: this.notificationSeq, millis: this.clock.nowMs() }));
+    }
   }
 
   /** Send the phone's time and time zone again. */
@@ -217,6 +302,9 @@ export class BandSession {
       this.send(out, Service.settings, batteryRequest);
       this.healthRequested = true;
       this.send(out, Service.health, healthProbe);
+      // Alerts (Cycle 5): the band must answer the notification capability request before notifications.
+      this.send(out, Service.notifications, notificationCapabilityRequest);
+      this.send(out, Service.call, callEnable(true));
     }
   }
 
