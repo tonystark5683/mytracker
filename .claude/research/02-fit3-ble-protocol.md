@@ -84,6 +84,22 @@ First byte = `format<<7 | type<<6 | messageId` (format 1 = variable, type 1 = re
 - The band starts the health exchange itself (GM capability `A2…`, wearable capability `A0…`, its own REQUEST_DATA `03 E0…`), then pushes SYNC_DATA. Observed data types 149, 134 and 5 after a reset; a 7,819-byte large payload arrived as 9 `3F` chunks.
 - Our REQUEST_DATA was accepted (`43 E0 <seq> 04 02 01 01`).
 
+## Health record layouts (read 2026-12-26 for Cycle 2)
+
+From Fit3-App (GPL-3.0-only): `Fit3HealthCodec.kt`, `Fit3VitalCodec.kt`, `Fit3Sleep.kt` under `app/src/main/java/io/github/yuriyurin/fit3companion/protocol/`. FitBridge (proprietary) and allanarthur (GPL-3.0) agree on the summaries.
+
+- **REQUEST_DATA has no data-type list.** Ours matches Fit3-App byte for byte; params 4/5 = 0 mean "full exchange", param 6 = end time. The band decides what to send; each SYNC_DATA (`82`) carries its type in byte 5, records from offset 6.
+- Times: LE32 seconds since 1990-01-01 UTC (+631152000 for Unix).
+- **Type 7 steps** (no length prefix, 58-byte records): start (id 1), steps (0x10, int32), distance m (0x11, float32), kcal (0x13, float32), running (0x14), walking (0x15), duration ms (0x16).
+- **Types 10, 16, 19, 112**: each record `more(1) | len LE32 | TLV`.
+  - 10 heart rate: 32 value, 33 min, 34 max (1 byte each, 25..250); 36 blob (minute bins, undecoded).
+  - 19 stress: 96 value, 102 min, 103 max (0..100); 98 blob.
+  - 112 SpO2: 169 value, 171 min, 172 max (50..100); 117 id; 175 blob.
+  - 16 sleep episode: 1 start, 2 end, 83 score, 117 episode UUID.
+- **Type 17 sleep stages** (no length prefix, exactly 8 fields): 1 start, 2 end, 82 stage (40001 awake, 40002 light, 40003 deep, 40004 REM), 85 episode UUID. Sleep total = union of non-awake stages when they cover the episode, else start→end (overstates). Fit3-App fixed an undercount by adding all episodes of the day.
+- Not documented anywhere: types 5, 134, 149 (we receive them), 23 calories, 126 activity summary, 141 floors, 147 pedometer summary.
+- Fit3-App acks only after the data is stored, so the band doesn't lose data the phone didn't keep.
+
 ## Open questions to test
 
 1. Does our band need a reset to pair with the iPhone? (Gokul: yes. allanarthur: only if it was paired to Android.) The owner agreed to reset.
