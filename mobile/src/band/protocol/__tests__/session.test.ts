@@ -230,6 +230,18 @@ describe('BandSession: music and find my phone (Cycle 8)', () => {
     expect(band.read(s.setMusicPlaying(false))).toEqual([]); // no change, nothing sent
   });
 
+  it('passes the sound slider on and reports the iPhone volume (D-110)', () => {
+    const { band, s } = readySession();
+    expect(events(feed(s, band.frames(Service.media, fromHex('0701020201000000'))), 'media-volume'))
+      .toEqual([{ type: 'media-volume', command: { action: 'up', value: 1 } }]);
+    expect(band.read(s.setPhoneVolume(11))).toEqual([]); // music screen not open yet
+    feed(s, band.frames(Service.media, fromHex('010101')));
+    expect(band.read(feed(s, band.frames(Service.media, fromHex('06'))))).toEqual(['media:5502010b0000000202']);
+    expect(band.read(s.setPhoneVolume(11))).toEqual([]); // unchanged
+    expect(band.read(s.setPhoneVolume(11, true))).toEqual(['media:5502010b0000000202']); // after a slider move
+    expect(band.read(s.setPhoneVolume(12))).toEqual(['media:5502010c0000000202']);
+  });
+
   it('reports Find My Phone start and stop from the band', () => {
     const { band, s } = readySession();
     expect(events(feed(s, band.frames(Service.findPhone, fromHex('00'))), 'find-phone')).toEqual([{ type: 'find-phone', ringing: true }]);

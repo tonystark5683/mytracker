@@ -11,6 +11,7 @@ import { type Bytes, fromHex, hex } from './protocol/bytes';
 import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { BandApp } from './protocol/alerts';
+import { VOLUME_STEPS, type VolumeCommand, volumeTarget } from './protocol/media';
 import { type BandEvent, BandSession, type OutgoingNotification, type Output, type SetupStage } from './protocol/session';
 import { type BandSettings, type SettingChange } from './protocol/settings';
 import { type WatchFace } from './protocol/faces';
@@ -152,6 +153,11 @@ export function useBandLink(db: HealthDb | null = null) {
   const phoneRingRef = useRef<(on: boolean) => void>(() => {});
   const musicCommandRef = useRef<(action: 'stop' | 'playPause' | 'previous' | 'next') => void>(() => {});
   const musicStateRef = useRef<() => void>(() => {});
+  const volumeRef = useRef<(cmd: VolumeCommand) => void>(() => {});
+  /** The band's sound slider (D-110): the step we last set (the slider sends many steps quickly), level before mute, report timer. */
+  const volumeStep = useRef<number | null>(null);
+  const volumeBeforeMute = useRef(8);
+  const volumeReport = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Fetch (or reuse) the forecast and send it to the band (D-107). */
   const sendWeatherRef = useRef<(maxAgeMs?: number) => void>(() => {});
 
@@ -290,11 +296,18 @@ export function useBandLink(db: HealthDb | null = null) {
           addLog(`band: find my phone ${e.ringing ? 'start' : 'stop'}`);
           phoneRingRef.current(e.ringing);
           break;
+        case 'media-volume':
+          volumeRef.current(e.command);
+          break;
         case 'media-remote':
           musicCommandRef.current(e.action);
           break;
         case 'media-screen':
-          if (e.state > 0) musicStateRef.current();
+          if (e.state > 0) {
+            musicStateRef.current();
+            volumeStep.current = null; // read the iPhone's volume again: the side buttons may have changed it
+            volumeRef.current({ action: 'set', value: null });
+          }
           break;
         case 'tiles':
           patch({ tiles: e.tiles });
@@ -653,6 +666,35 @@ export function useBandLink(db: HealthDb | null = null) {
       if (typeof Fit3Ble?.otherAudioPlaying !== 'function') return;
       const s = session.current;
       if (s) apply(s.setMusicPlaying(Fit3Ble.otherAudioPlaying()));
+    };
+    // The band's sound slider → iPhone volume via a hidden volume slider (D-110), then report the real level.
+    volumeRef.current = (cmd) => {
+      if (typeof Fit3Ble?.volumeLevel !== 'function' || typeof Fit3Ble?.setVolume !== 'function') return;
+      const s = session.current;
+      const current = volumeStep.current ?? Math.round(Fit3Ble.volumeLevel() * VOLUME_STEPS);
+      if (cmd.action === 'muteOn' && current > 0) volumeBeforeMute.current = current;
+      const target = volumeTarget(current, cmd, volumeBeforeMute.current);
+      volumeStep.current = target;
+      const report = () => {
+        volumeReport.current = null;
+        const now = session.current;
+        if (typeof Fit3Ble?.volumeLevel !== 'function') return;
+        const actual = Math.round(Fit3Ble.volumeLevel() * VOLUME_STEPS);
+        volumeStep.current = actual;
+        if (now) apply(now.setPhoneVolume(actual, true));
+      };
+      if (target === current && cmd.action === 'set' && cmd.value === null) {
+        if (s) apply(s.setPhoneVolume(target, true));
+        return;
+      }
+      Fit3Ble.setVolume(target / VOLUME_STEPS)
+        .then((ok) => {
+          if (!ok) addLog('band volume: the iPhone did not take it (app in the background?)');
+          // One report after the slider stops moving, with the volume iOS really has.
+          if (volumeReport.current) clearTimeout(volumeReport.current);
+          volumeReport.current = setTimeout(report, 400);
+        })
+        .catch((err: unknown) => addLog(`band volume failed: ${String(err)}`));
     };
     musicCommandRef.current = (action) => {
       if (typeof Fit3Ble?.mediaCommand !== 'function') return addLog('music control needs the new build');

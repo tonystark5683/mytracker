@@ -1,7 +1,7 @@
 import { fromHex, hex } from '../bytes';
 import {
   appCountResponse, appInfoResponse, capabilityResponse, IPHONE_PLAYER, MediaRequest, mediaRequestId, metadataResponse,
-  parseRemoteControl, Playback, playbackStateResponse, volumeInfoResponse,
+  parseRemoteControl, parseVolumeControl, Playback, playbackStateResponse, VOLUME_STEPS, volumeInfoResponse, volumeTarget,
 } from '../media';
 
 // Ids and layouts from yuriyurin/Fit3-App Fit3MediaCodec.kt (GPL-3.0).
@@ -45,5 +45,26 @@ describe('media (service 9)', () => {
     expect(hex(appInfoResponse()).startsWith('d603')).toBe(true);
     expect(hex(capabilityResponse())).toBe('5402' + '0110000000' + '0210000000');
     expect(hex(volumeInfoResponse(8))).toBe('5502' + '0108000000' + '0202');
+  });
+
+  it('reads the band\'s sound slider (owner\'s band, 2026-12-27: 02 up, 03 down, step 1)', () => {
+    expect(parseVolumeControl(fromHex('0701020201000000'))).toEqual({ action: 'up', value: 1 });
+    expect(parseVolumeControl(fromHex('0701030201000000'))).toEqual({ action: 'down', value: 1 });
+    expect(parseVolumeControl(fromHex('07010102090000'.padEnd(16, '0')))).toEqual({ action: 'set', value: 9 });
+    expect(parseVolumeControl(fromHex('070104'))).toEqual({ action: 'muteOn', value: null });
+    expect(parseVolumeControl(fromHex('0701090201000000'))).toBeNull(); // unknown action
+    expect(parseVolumeControl(fromHex('0401020202'))).toBeNull(); // a music button, not volume
+  });
+
+  it('works out the new volume step (0..16), mute remembers the level', () => {
+    expect(VOLUME_STEPS).toBe(16);
+    expect(volumeTarget(8, { action: 'up', value: 1 }, 0)).toBe(9);
+    expect(volumeTarget(16, { action: 'up', value: 1 }, 0)).toBe(16);
+    expect(volumeTarget(0, { action: 'down', value: 1 }, 0)).toBe(0);
+    expect(volumeTarget(8, { action: 'set', value: 12 }, 0)).toBe(12);
+    expect(volumeTarget(8, { action: 'set', value: 99 }, 0)).toBe(16);
+    expect(volumeTarget(8, { action: 'muteOn', value: null }, 0)).toBe(0);
+    expect(volumeTarget(0, { action: 'muteOff', value: null }, 6)).toBe(6);
+    expect(volumeTarget(0, { action: 'muteOff', value: null }, 0)).toBe(1);
   });
 });

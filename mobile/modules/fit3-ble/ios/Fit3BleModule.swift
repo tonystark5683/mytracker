@@ -56,6 +56,15 @@ public class Fit3BleModule: Module {
       Fit3MediaRemote.otherAudioPlaying
     }
 
+    /// The band's sound slider (D-110): the iPhone's volume 0…1, and setting it via a hidden MPVolumeView.
+    Function("volumeLevel") { () -> Double in
+      Double(Fit3Volume.level)
+    }
+
+    AsyncFunction("setVolume") { (value: Double, promise: Promise) in
+      Fit3Volume.set(Float(value)) { ok in promise.resolve(ok) }
+    }.runOnQueue(.main)
+
     /// Shortcuts requests saved so far; clears them (JS sends each to the band once). Runs on the
     /// main thread, like the App Intent that saves them, so the two never race.
     AsyncFunction("takeShortcuts") { () -> [[String: String]] in

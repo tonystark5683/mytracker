@@ -71,6 +71,40 @@ export const playbackStateResponse = (state: number) =>
 
 export const appInfoResponse = () => variable(RSP.appInfo, str(1, IPHONE_PLAYER.appId), str(2, IPHONE_PLAYER.title, 100), str(3, ''));
 
-/** Volume can't be changed from an iPhone app; report a fixed scale so the band's screen works. */
-export const capabilityResponse = (max = 16) => fixed(RSP.capability, [1, ...le32(max)], [2, ...le32(max)]);
+/** The band's sound slider works in steps; the iPhone's 0..1 volume is shown as 0..16 (D-110). */
+export const VOLUME_STEPS = 16;
+
+export type VolumeAction = 'set' | 'up' | 'down' | 'muteOn' | 'muteOff';
+export type VolumeCommand = { action: VolumeAction; value: number | null };
+const VOLUME: Record<number, VolumeAction> = { 1: 'set', 2: 'up', 3: 'down', 4: 'muteOn', 5: 'muteOff' };
+
+/**
+ * The band's sound slider: `07 01 <action> [02 <value LE32>]` (Fit3-App parseVolumeControl). One message per
+ * slider step; the owner's band sends `07 01 02 02 01000000` (up 1) and `07 01 03 …` (down 1).
+ */
+export function parseVolumeControl(m: Bytes): VolumeCommand | null {
+  if (mediaRequestId(m) !== MediaRequest.volumeControl || m.length < 3 || m[1] !== 1) return null;
+  const action = VOLUME[m[2]];
+  if (!action) return null;
+  let value: number | null = null;
+  if (m.length >= 4 && m[3] === 2) {
+    value = m.length >= 8 ? (m[4] | (m[5] << 8) | (m[6] << 16)) + m[7] * 0x1000000 : m.length >= 5 ? m[4] : null;
+  }
+  return { action, value };
+}
+
+/** The new volume step (0..16) for a slider command; muteOff goes back to the level before mute (at least 1). */
+export function volumeTarget(current: number, cmd: VolumeCommand, beforeMute: number): number {
+  const clamp = (v: number) => Math.min(VOLUME_STEPS, Math.max(0, Math.round(v)));
+  switch (cmd.action) {
+    case 'up': return clamp(current + 1);
+    case 'down': return clamp(current - 1);
+    case 'set': return cmd.value === null ? clamp(current) : clamp(cmd.value);
+    case 'muteOn': return 0;
+    case 'muteOff': return Math.max(1, clamp(beforeMute));
+  }
+}
+
+/** Volume scale for the band's screen: 16 steps, no loudness warning (max as the warning level). */
+export const capabilityResponse = (max = VOLUME_STEPS) => fixed(RSP.capability, [1, ...le32(max)], [2, ...le32(max)]);
 export const volumeInfoResponse = (volume: number) => fixed(RSP.volumeInfo, [1, ...le32(Math.max(0, Math.round(volume)))], [2, 2]);

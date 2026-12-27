@@ -48,6 +48,9 @@ declare class Fit3BleModule extends NativeModule<Fit3BleEvents> {
   mediaCommand(command: number): boolean;
   mediaRemoteAvailable(): boolean;
   otherAudioPlaying(): boolean;
+  /** The band's sound slider (D-110): iPhone volume 0..1; setVolume moves a hidden volume slider. */
+  volumeLevel(): number;
+  setVolume(value: number): Promise<boolean>;
 }
 
 export default requireOptionalNativeModule<Fit3BleModule>('Fit3Ble');

@@ -1,6 +1,8 @@
 import AudioToolbox
 import AVFoundation
 import Foundation
+import MediaPlayer
+import UIKit
 
 /// Cycle 8: Find my phone (the band asks the iPhone to ring, D-106) and the music experiment
 /// (the band's music buttons control whatever plays on the iPhone, D-108).
@@ -99,4 +101,47 @@ enum Fit3MediaRemote {
 
   /// Whether another app is playing audio (public API; the only "now playing" fact iOS gives us).
   static var otherAudioPlaying: Bool { AVAudioSession.sharedInstance().isOtherAudioPlaying }
+}
+
+/// The band's sound slider (D-110). iOS has no public API to set the volume, so this moves the slider
+/// of a hidden MPVolumeView (the system volume HUD still shows). Works with MyTracker on screen; in the
+/// background it is an experiment. Main thread only.
+enum Fit3Volume {
+  private static var view: MPVolumeView?
+
+  /// The iPhone's output volume, 0…1.
+  static var level: Float { AVAudioSession.sharedInstance().outputVolume }
+
+  /// Sets the volume (0…1). False if there is no window or slider to move.
+  static func set(_ value: Float, done: @escaping (Bool) -> Void) {
+    let target = min(1, max(0, value))
+    if let slider = slider() {
+      slider.value = target
+      done(true)
+      return
+    }
+    guard let window = keyWindow() else { done(false); return }
+    // Off screen and almost transparent: iOS creates the slider once the view is in a window.
+    let v = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 100, height: 40))
+    v.alpha = 0.01
+    v.isUserInteractionEnabled = false
+    window.addSubview(v)
+    view = v
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+      guard let slider = slider() else { done(false); return }
+      slider.value = target
+      done(true)
+    }
+  }
+
+  private static func slider() -> UISlider? {
+    view?.subviews.compactMap { $0 as? UISlider }.first
+  }
+
+  private static func keyWindow() -> UIWindow? {
+    UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow }
+  }
 }

@@ -67,9 +67,11 @@ import {
   mediaRequestId,
   metadataResponse,
   parseRemoteControl,
+  parseVolumeControl,
   Playback,
   playbackStateResponse,
   type RemoteAction,
+  type VolumeCommand,
   volumeInfoResponse,
 } from './media';
 import { type ActivityGoals, DEFAULT_BAND_CALORIES, goalObservations, goalsRequest, goalsResult, validGoals } from './goals';
@@ -114,6 +116,7 @@ export type BandEvent =
   | { type: 'media-remote'; action: RemoteAction }
   /** The band's music screen opened (1/2) or closed (0): a good moment to refresh playing/paused. */
   | { type: 'media-screen'; state: number }
+  | { type: 'media-volume'; command: VolumeCommand }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
@@ -150,6 +153,8 @@ export class BandSession {
   private pendingAcks = new Map<number, Bytes>();
   /** Music (D-108): whether other audio plays on the iPhone, and whether the band knows our player. */
   private musicPlaying = false;
+  /** iPhone volume on the band's 0..16 scale, set by the app (D-110). */
+  private phoneVolume = 8;
   private playerAnnounced = false;
   private settings: BandSettings = {};
   private bandGoals: Partial<ActivityGoals> = {};
@@ -387,6 +392,16 @@ export class BandSession {
     return out;
   }
 
+  /** The iPhone's volume (0..16) for the band's sound slider; `force` re-sends it after a slider move. */
+  setPhoneVolume(step: number, force = false): Output {
+    const out: Output = { writes: [], events: [] };
+    const v = Math.min(16, Math.max(0, Math.round(step)));
+    if (v === this.phoneVolume && !force) return out;
+    this.phoneVolume = v;
+    if (this.playerAnnounced) this.send(out, Service.media, volumeInfoResponse(v));
+    return out;
+  }
+
   private onMedia(out: Output, m: Bytes): void {
     const id = mediaRequestId(m);
     const playback = () => playbackStateResponse(this.musicPlaying ? Playback.playing : Playback.paused);
@@ -405,7 +420,11 @@ export class BandSession {
     } else if (id === MediaRequest.metadata) this.send(out, Service.media, metadataResponse());
     else if (id === MediaRequest.playbackState) this.send(out, Service.media, playback());
     else if (id === MediaRequest.capability) this.send(out, Service.media, capabilityResponse());
-    else if (id === MediaRequest.volumeInfo) this.send(out, Service.media, volumeInfoResponse(8));
+    else if (id === MediaRequest.volumeInfo) this.send(out, Service.media, volumeInfoResponse(this.phoneVolume));
+    else if (id === MediaRequest.volumeControl) {
+      const command = parseVolumeControl(m);
+      if (command) out.events.push({ type: 'media-volume', command });
+    }
     else if (id === MediaRequest.appInfo) this.send(out, Service.media, appInfoResponse());
     else if (id === MediaRequest.remoteControl) {
       const action = parseRemoteControl(m);
