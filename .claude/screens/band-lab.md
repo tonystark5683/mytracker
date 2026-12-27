@@ -33,3 +33,4 @@ Title "Band lab"; Pop hero with connection status (and why, if failed); when not
 | Date | Change |
 |---|---|
 | 2026-12-26 | Built (replaced the starter's Explore tab) |
+| 2026-12-27 | Now the **Band** page (D-102): title Band, hero with the band's name and status, tiles, Band settings + Find my band; Get steps, Set time, Battery, Disconnect, Settings test and the protocol log in a collapsed Developer tools card (log only updates while open) |

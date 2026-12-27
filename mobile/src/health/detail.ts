@@ -2,7 +2,7 @@
  * Queries for the Heart, Sleep and Steps detail screens (Cycle 3). Day boundaries come from the
  * caller in local time, so these stay time-zone free and testable.
  */
-import { awakenings, completeStages, SleepStage, type SleepEpisode, type SleepStageRecord, sleepMillis, stagesFor, unionMillis } from '../band/protocol/sleep';
+import { awakenings, completeStages, SleepStage, type SleepEpisode, type SleepStageRecord, sleepMillis, sleepMinutesForDay, stagesFor, unionMillis } from '../band/protocol/sleep';
 import type { HealthDb } from './store';
 import { type Zone, zoneOf } from './zones';
 
@@ -85,20 +85,21 @@ export type SleepNight = {
   minutesByStage: Record<StageName, number>;
 };
 
-/** The last sleep that ended inside the day, with its stages. Null if none. */
-export async function sleepNight(db: HealthDb, startMs: number, endMs: number): Promise<SleepNight | null> {
-  const e = await db.getFirstAsync<{ id: string; start_ms: number; end_ms: number; score: number | null }>(
-    'SELECT * FROM sleep_episodes WHERE end_ms >= ? AND end_ms < ? ORDER BY end_ms DESC LIMIT 1',
-    startMs, endMs,
-  );
-  if (!e) return null;
-  const episode: SleepEpisode = { id: e.id, startMs: e.start_ms, endMs: e.end_ms, score: e.score };
-  const rows = (
+type EpisodeRow = { id: string; start_ms: number; end_ms: number; score: number | null };
+
+async function stagesOf(db: HealthDb, ids: string[]): Promise<SleepStageRecord[]> {
+  if (!ids.length) return [];
+  return (
     await db.getAllAsync<{ sleep_id: string; start_ms: number; end_ms: number; kind: number }>(
-      'SELECT * FROM sleep_stages WHERE sleep_id = ? ORDER BY start_ms',
-      e.id,
+      `SELECT * FROM sleep_stages WHERE sleep_id IN (${ids.map(() => '?').join(',')}) ORDER BY start_ms`,
+      ...ids,
     )
   ).map((s): SleepStageRecord => ({ sleepId: s.sleep_id, startMs: s.start_ms, endMs: s.end_ms, kind: s.kind }));
+}
+
+function nightOf(e: EpisodeRow, all: SleepStageRecord[]): SleepNight {
+  const episode: SleepEpisode = { id: e.id, startMs: e.start_ms, endMs: e.end_ms, score: e.score };
+  const rows = all.filter((s) => s.sleepId === e.id);
   const complete = completeStages(episode, rows);
   const clipped = complete ? stagesFor(episode, rows) : [];
   const minutesByStage: Record<StageName, number> = { awake: 0, rem: 0, light: 0, deep: 0 };
@@ -116,4 +117,33 @@ export async function sleepNight(db: HealthDb, startMs: number, endMs: number): 
     stages: clipped.map((s) => ({ startMs: s.startMs, endMs: s.endMs, stage: STAGE_NAME[s.kind] })),
     minutesByStage,
   };
+}
+
+export type SleepDay = {
+  /** The longest sleep that ended in the day: the night (D-100). */
+  night: SleepNight;
+  /** Other sleeps that ended in the day, in time order. */
+  naps: { bedMs: number; wakeMs: number; asleepMinutes: number }[];
+  /** All sleep that ended in the day, the same number Today shows. */
+  totalMinutes: number;
+};
+
+/** The day's sleep: main sleep with stages, naps, and the total (BUG-012). Null if none. */
+export async function sleepDay(db: HealthDb, startMs: number, endMs: number): Promise<SleepDay | null> {
+  const episodes = await db.getAllAsync<EpisodeRow>('SELECT * FROM sleep_episodes WHERE end_ms >= ? AND end_ms < ? ORDER BY start_ms', startMs, endMs);
+  if (!episodes.length) return null;
+  const stages = await stagesOf(db, episodes.map((e) => e.id));
+  const nights = episodes.map((e) => ({ e, n: nightOf(e, stages) }));
+  const main = nights.reduce((a, b) => (b.n.wakeMs - b.n.bedMs > a.n.wakeMs - a.n.bedMs ? b : a));
+  const asEpisodes = episodes.map((e): SleepEpisode => ({ id: e.id, startMs: e.start_ms, endMs: e.end_ms, score: e.score }));
+  return {
+    night: main.n,
+    naps: nights.filter((x) => x !== main).map(({ n }) => ({ bedMs: n.bedMs, wakeMs: n.wakeMs, asleepMinutes: n.asleepMinutes })),
+    totalMinutes: sleepMinutesForDay(asEpisodes, stages, startMs, endMs) ?? 0,
+  };
+}
+
+/** The day's main sleep only (kept for callers that need just the night). */
+export async function sleepNight(db: HealthDb, startMs: number, endMs: number): Promise<SleepNight | null> {
+  return (await sleepDay(db, startMs, endMs))?.night ?? null;
 }

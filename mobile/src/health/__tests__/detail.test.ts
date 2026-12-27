@@ -1,5 +1,5 @@
 import { SleepStage } from '../../band/protocol/sleep';
-import { heartDay, rangesByDay, sleepNight, stepsByDay } from '../detail';
+import { heartDay, rangesByDay, sleepDay, sleepNight, stepsByDay } from '../detail';
 import { migrate, saveRecords, type HealthRecords } from '../store';
 import { maxHeartRate, zoneOf } from '../zones';
 import { nodeDb } from './node-db';
@@ -61,7 +61,7 @@ describe('detail queries', () => {
     ]);
   });
 
-  it('sleepNight: last episode ending in the day, its stages and totals per stage', async () => {
+  it('sleepNight: the episode ending in the day, its stages and totals per stage', async () => {
     const d = await db();
     const night = { id: 'n', startMs: day - 2 * H, endMs: day + 6 * H, score: 81 };
     const stages = [
@@ -84,5 +84,17 @@ describe('detail queries', () => {
     expect(await sleepNight(d, day, day + 24 * H)).toBeNull();
     await saveRecords(d, { ...empty, sleepEpisodes: [{ id: 'x', startMs: day - H, endMs: day + 5 * H, score: null }] }, day + 12 * H);
     expect(await sleepNight(d, day, day + 24 * H)).toMatchObject({ asleepMinutes: 360, stagesComplete: false, stages: [] });
+  });
+
+  it('sleepDay: a nap after the night stays a nap, the night is the hero, total matches Today (BUG-012)', async () => {
+    const d = await db();
+    const night = { id: 'n', startMs: day - 2 * H, endMs: day + 4 * H, score: null };
+    const nap = { id: 'p', startMs: day + 10 * H, endMs: day + 12 * H, score: null };
+    await saveRecords(d, { ...empty, sleepEpisodes: [night, nap] }, day + 14 * H);
+    const r = await sleepDay(d, day, day + 24 * H);
+    expect(r?.night).toMatchObject({ bedMs: night.startMs, wakeMs: night.endMs, asleepMinutes: 360 });
+    expect(r?.naps).toEqual([{ bedMs: nap.startMs, wakeMs: nap.endMs, asleepMinutes: 120 }]);
+    expect(r?.totalMinutes).toBe(480);
+    expect((await sleepNight(d, day, day + 24 * H))?.bedMs).toBe(night.startMs);
   });
 });

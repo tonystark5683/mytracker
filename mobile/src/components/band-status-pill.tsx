@@ -63,7 +63,7 @@ export function BandStatusPill({ state, onReconnect }: { state: BandLinkState; o
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%', minHeight: 40, borderWidth: 1, borderRadius: 999, paddingLeft: 14, paddingRight: 12 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, borderWidth: 1, borderRadius: 999, paddingLeft: 14, paddingRight: 12 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   text: { fontFamily: Font.semibold, fontSize: 14, flexShrink: 1, fontVariant: ['tabular-nums'] },
   chev: { fontFamily: Font.bold, fontSize: 18, marginTop: -2 },

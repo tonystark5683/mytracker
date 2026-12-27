@@ -90,7 +90,7 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-084 | 2026-12-27 | Test the settings commands in the dev app (a 'Settings test' in Band lab: change, read back, restore, all in the protocol log) instead of a PC session. The PC tool keeps its `--settings` mode for later | Moving the band to the PC and back needs two band resets, which erase unsynced data and the band's settings | Owner (Claude recommended) | Final |
 | D-085 | 2026-12-27 | Call alert test (D-069) passed: the band showed a real incoming call during the Settings test run | Seen by the owner on the band | Owner | Final |
 | D-086 | 2026-12-27 | Sleep mode and theatre mode left out of the app: switched on the band itself | The commands from Fit3-App didn't turn them on on the owner's band | Owner | Final |
-| D-087 | 2026-12-27 | Band settings get their own page, opened from Settings → My band; the Band tab (Band lab) stays as it is | Owner's choice | Owner | Final |
+| D-087 | 2026-12-27 | Band settings get their own page, opened from Settings → My band; the Band tab (Band lab) stays as it is | Owner's choice | Owner | Band tab part replaced by D-102 |
 | D-088 | 2026-12-27 | Band settings page layout: calm cards Display (brightness −/+, auto brightness, always-on, raise to wake, touch to wake, timeout chips), Vibration, Wear (wrist, button), Watch face, Find my band | Matches Midnight Pop; one control per setting | Owner (Claude recommended) | Final |
 | D-089 | 2026-12-27 | Goals become editable in Settings → Daily goals; steps and active minutes go to the band when changed | One place for goals (D-080) | Owner (Claude recommended) | Final |
 | D-090 | 2026-12-27 | Band not connected: show the band's last settings greyed out with "Connect your band to change settings" | The page stays useful and honest | Owner (Claude recommended) | Final |
@@ -102,3 +102,8 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-096 | 2026-12-27 | Swift fixes BUG-010 (call during a call) and BUG-011 (reload reconnect) wait for the final build | Keeps D-076; workaround: swipe the app away and reopen after a Reload | Owner (Claude recommended) | Final |
 | D-097 | 2026-12-27 | Today keeps the battery chip (dot + %) next to the gear; the status pill shows connection and last sync only | Owner liked the chip; no battery shown twice | Owner | Final |
 | D-098 | 2026-12-27 | Sleep check (D-054) passed: the app's sleep (8 h 09 m) and stages match the band | Seen by the owner | Owner | Final |
+| D-099 | 2026-12-27 | Design review in dark mode only (owner uses dark); light mode gets a quick check later. Unused Expo starter files (hint-row, web-badge, collapsible) removed | Owner's choice | Owner (Claude recommended) | Final |
+| D-100 | 2026-12-27 | Sleep page: the main (longest) sleep of the day in the hero with its stages; other sleeps listed as naps; "Total today" matches Today | A nap was shown as "Last night" (BUG-012) | Owner (Claude recommended) | Final |
+| D-101 | 2026-12-27 | Steps chart: today selected when the page opens; any day with steps gets a small visible bar; goal line and scale stay | Low days were invisible | Owner (Claude recommended) | Final |
+| D-102 | 2026-12-27 | Band tab becomes a normal "Band" page (status hero, tiles, Band settings + Find my band); Get steps, Set time, Settings test and the protocol log move into a collapsed "Developer tools" card | The developer screen shouldn't be the main Band page | Owner (Claude recommended) | Final |
+

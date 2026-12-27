@@ -37,3 +37,4 @@ None yet.
 |---|---|
 | 2026-12-26 | Designed in the HTML preview |
 | 2026-12-26 | Approved in Midnight Pop style |
+| 2026-12-27 | Main (longest) sleep in the hero with stages; other sleeps in a Naps card with Total sleep (= Today); old "still being checked" note removed (D-100, BUG-012, D-098) |

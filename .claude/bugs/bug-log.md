@@ -149,3 +149,12 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 'GOALS' doesn't exist` (08:43, Fast Refresh): the Today screen was reloaded while the goals change was half saved (import changed, the `useGoals()` line added a few seconds later). Not in the current code; safe to clear.
 
+### BUG-012: Sleep page shows a daytime nap as "Last night"
+- Found: 2026-12-27, cycle 7 design review (owner's screenshot)
+- Status: Fixed (2026-12-27), owner checked on the iPhone
+- Feature: [health-data](../features/health-data.md), screen [sleep](../screens/sleep.md)
+- Actual: Sleep page "Last night: Asleep 2h 18m, 10:42 AM – 1:01 PM" while Today showed 8h 09m.
+- Cause: `sleepNight` took the latest episode that ended in the day (the nap), not the night; Today sums all episodes of the day.
+- Fix: `sleepDay` returns the longest episode as the night (with stages), the others as naps, and the day total (same as Today).
+- Test: `detail.test.ts` night + nap.
+
