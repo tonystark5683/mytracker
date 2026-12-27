@@ -25,6 +25,8 @@ export type Fit3BleEvents = {
   onCall: (e: { event: 'ringing' | 'answered' | 'ended' | 'missed' }) => void;
   /** The "Send to band" Shortcuts action ran. */
   onShortcut: (e: ShortcutRequest) => void;
+  /** Find my phone: the iPhone stopped ringing by itself (60 s limit). */
+  onRinger: (e: { ringing: boolean }) => void;
 };
 
 export type ShortcutRequest = { title?: string; message?: string; app?: 'messages' | 'mail' | 'phone' | 'other' };
@@ -40,6 +42,12 @@ declare class Fit3BleModule extends NativeModule<Fit3BleEvents> {
   setCallAlerts(on: boolean): void;
   setKeepAlive(on: boolean): void;
   takeShortcuts(): Promise<ShortcutRequest[]>;
+  /** Cycle 8: Find my phone (D-106). */
+  ringPhone(on: boolean): void;
+  /** Cycle 8 music experiment (D-108): MediaRemote command; false if not available. */
+  mediaCommand(command: number): boolean;
+  mediaRemoteAvailable(): boolean;
+  otherAudioPlaying(): boolean;
 }
 
 export default requireOptionalNativeModule<Fit3BleModule>('Fit3Ble');

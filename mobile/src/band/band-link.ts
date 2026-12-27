@@ -54,6 +54,8 @@ export type BandLinkState = {
   /** The last forecast sent to (or ready for) the band, and why a fresh one couldn't be had. */
   weather: WeatherForecast | null;
   weatherStatus: WeatherStatus | null;
+  /** Find my phone (D-106): the iPhone is ringing because the band asked. */
+  findingPhone: boolean;
   findingBand: boolean;
   settingsTestRunning: boolean;
   alertPrefs: AlertPrefs;
@@ -82,6 +84,7 @@ const initial = (available: boolean): BandLinkState => ({
   tiles: null,
   weather: null,
   weatherStatus: null,
+  findingPhone: false,
   findingBand: false,
   settingsTestRunning: false,
   alertPrefs: DEFAULT_ALERT_PREFS,
@@ -145,6 +148,10 @@ export function useBandLink(db: HealthDb | null = null) {
   /** Goals waiting for the band's answer, as "steps/minutes" (D-080). */
   const goalsInFlight = useRef<string | null>(null);
   const syncGoalsRef = useRef<() => void>(() => {});
+  /** Find my phone (D-106) and the music experiment (D-108), set up below once `apply` exists. */
+  const phoneRingRef = useRef<(on: boolean) => void>(() => {});
+  const musicCommandRef = useRef<(action: 'stop' | 'playPause' | 'previous' | 'next') => void>(() => {});
+  const musicStateRef = useRef<() => void>(() => {});
   /** Fetch (or reuse) the forecast and send it to the band (D-107). */
   const sendWeatherRef = useRef<(maxAgeMs?: number) => void>(() => {});
 
@@ -278,6 +285,16 @@ export function useBandLink(db: HealthDb | null = null) {
         case 'weather-request':
           addLog(`band asked for weather (${e.kind === 1 ? 'refresh' : 'open'})`);
           sendWeatherRef.current(e.kind === 1 ? 15 * 60_000 : undefined);
+          break;
+        case 'find-phone':
+          addLog(`band: find my phone ${e.ringing ? 'start' : 'stop'}`);
+          phoneRingRef.current(e.ringing);
+          break;
+        case 'media-remote':
+          musicCommandRef.current(e.action);
+          break;
+        case 'media-screen':
+          if (e.state > 0) musicStateRef.current();
           break;
         case 'tiles':
           patch({ tiles: e.tiles });
@@ -429,6 +446,7 @@ export function useBandLink(db: HealthDb | null = null) {
     pullShortcuts(); // requests saved while the app wasn't running
     const subs = [
       ble.addListener('onShortcut', pullShortcuts),
+      ble.addListener('onRinger', ({ ringing }) => setState((st) => ({ ...st, findingPhone: ringing }))),
       ble.addListener('onCall', ({ event }) => {
         const s = session.current;
         addLog(`call: ${event}`);
@@ -625,6 +643,27 @@ export function useBandLink(db: HealthDb | null = null) {
     }
   };
   useEffect(() => {
+    phoneRingRef.current = (on: boolean) => {
+      if (typeof Fit3Ble?.ringPhone !== 'function') return addLog('find my phone needs the new build');
+      Fit3Ble.ringPhone(on);
+      setState((st) => ({ ...st, findingPhone: on }));
+    };
+    // Tell the band whether something plays on the iPhone (iOS gives no song title).
+    musicStateRef.current = () => {
+      if (typeof Fit3Ble?.otherAudioPlaying !== 'function') return;
+      const s = session.current;
+      if (s) apply(s.setMusicPlaying(Fit3Ble.otherAudioPlaying()));
+    };
+    musicCommandRef.current = (action) => {
+      if (typeof Fit3Ble?.mediaCommand !== 'function') return addLog('music control needs the new build');
+      const ok = Fit3Ble.mediaCommand({ stop: 1, playPause: 2, next: 4, previous: 5 }[action]);
+      addLog(`band music ${action}: ${ok ? 'sent to iPhone' : 'not available on this iPhone'}`);
+      // The player needs a moment to react; then report playing/paused to the band.
+      setTimeout(() => musicStateRef.current(), 500);
+      setTimeout(() => musicStateRef.current(), 1500);
+    };
+  });
+  useEffect(() => {
     sendWeatherRef.current = (maxAgeMs?: number) => {
       if (!db) return;
       forecastForBand(db, maxAgeMs)
@@ -675,6 +714,8 @@ export function useBandLink(db: HealthDb | null = null) {
       findTimer.current = setTimeout(stopFindBand, 30_000);
     },
     stopFindBand,
+    /** Stop the iPhone ringing (Find my phone) from the app. */
+    stopPhoneRinging: () => phoneRingRef.current(false),
     /** Band lab: change, read back and restore every setting; results in the protocol log (D-084). */
     runSettingsTest: async () => {
       if (!session.current) return addLog('settings test: band not connected');

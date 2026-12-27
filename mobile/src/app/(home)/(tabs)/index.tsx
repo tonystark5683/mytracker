@@ -103,6 +103,15 @@ export default function TodayScreen() {
 
         <BandStatusPill state={band.state} onReconnect={band.sync} />
 
+        {band.state.findingPhone ? (
+          <View style={[styles.editBar, { backgroundColor: t.card, borderColor: t.accent }]} accessibilityLiveRegion="assertive">
+            <Text style={[styles.editText, { color: t.text }]}>Your band is looking for this iPhone</Text>
+            <Pressable onPress={band.stopPhoneRinging} accessibilityRole="button" hitSlop={10} style={[styles.done, { backgroundColor: t.accent }]}>
+              <Text style={[styles.doneText, { color: t.accentInk }]}>Stop</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         <Animated.View entering={FadeInDown.springify().damping(18)}>
           <PopHero>
             <View

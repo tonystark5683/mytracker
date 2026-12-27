@@ -8,14 +8,17 @@ public class Fit3BleModule: Module {
   private lazy var link = Fit3Link(module: self)
   private lazy var calls = Fit3CallMonitor { [weak self] event in self?.sendEvent("onCall", ["event": event]) }
   private let keepAlive = Fit3KeepAlive()
+  private let ringer = Fit3PhoneRinger()
   private var shortcutObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("Fit3Ble")
 
-    Events("onBluetooth", "onDevice", "onConnection", "onData", "onCall", "onShortcut")
+    Events("onBluetooth", "onDevice", "onConnection", "onData", "onCall", "onShortcut", "onRinger")
 
     OnCreate {
+      self.ringer.keepAliveOn = { [weak self] in self?.keepAlive.isOn ?? false }
+      self.ringer.onStopped = { [weak self] in self?.sendEvent("onRinger", ["ringing": false]) }
       // Create the Bluetooth manager now (not on first use) so iOS can restore it when it relaunches
       // the app for the band (BUG-007).
       self.link.start()
@@ -33,6 +36,24 @@ public class Fit3BleModule: Module {
     /// Silent-audio keep-alive on/off (D-064).
     Function("setKeepAlive") { (on: Bool) in
       DispatchQueue.main.async { on ? self.keepAlive.start() : self.keepAlive.stop() }
+    }
+
+    /// Find my phone (D-106): ring the iPhone loudly until stopped or 60 s.
+    Function("ringPhone") { (on: Bool) in
+      DispatchQueue.main.async { on ? self.ringer.start() : self.ringer.stop() }
+    }
+
+    /// Music experiment (D-108): 0 play, 1 pause, 2 toggle, 4 next, 5 previous. False if not available.
+    Function("mediaCommand") { (number: Int) -> Bool in
+      Fit3MediaRemote.command(UInt32(max(0, number)))
+    }
+
+    Function("mediaRemoteAvailable") { () -> Bool in
+      Fit3MediaRemote.available
+    }
+
+    Function("otherAudioPlaying") { () -> Bool in
+      Fit3MediaRemote.otherAudioPlaying
     }
 
     /// Shortcuts requests saved so far; clears them (JS sends each to the band once). Runs on the
@@ -71,6 +92,7 @@ public class Fit3BleModule: Module {
     OnDestroy {
       self.link.disconnect()
       self.keepAlive.stop()
+      self.ringer.stop()
       if let o = self.shortcutObserver { NotificationCenter.default.removeObserver(o) }
     }
   }

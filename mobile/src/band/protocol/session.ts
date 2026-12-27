@@ -59,6 +59,19 @@ import { type BandSettings, encodeSettingChange, fullSettingsRequest, parseSetti
 import { allFacesRequest, installedFacesRequest, parseFaceSelection, parseFacesReply, selectFaceRequest, type WatchFace } from './faces';
 import { parseTiles, setTilesRequest, type TileLayout, tilesRequest } from './tiles';
 import { type WeatherForecast, weatherRequestKind, weatherResponse } from './weather';
+import {
+  appCountResponse,
+  appInfoResponse,
+  capabilityResponse,
+  MediaRequest,
+  mediaRequestId,
+  metadataResponse,
+  parseRemoteControl,
+  Playback,
+  playbackStateResponse,
+  type RemoteAction,
+  volumeInfoResponse,
+} from './media';
 import { type ActivityGoals, DEFAULT_BAND_CALORIES, goalObservations, goalsRequest, goalsResult, validGoals } from './goals';
 import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
 import { parseVitals, type VitalSample } from './vitals';
@@ -97,6 +110,10 @@ export type BandEvent =
   // Cycle 8
   | { type: 'tiles'; tiles: TileLayout }
   | { type: 'weather-request'; kind: 0 | 1 }
+  | { type: 'find-phone'; ringing: boolean }
+  | { type: 'media-remote'; action: RemoteAction }
+  /** The band's music screen opened (1/2) or closed (0): a good moment to refresh playing/paused. */
+  | { type: 'media-screen'; state: number }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
@@ -131,6 +148,9 @@ export class BandSession {
   private notificationSeq = 0;
   private notificationQueue: { at: number; n: OutgoingNotification }[] = [];
   private pendingAcks = new Map<number, Bytes>();
+  /** Music (D-108): whether other audio plays on the iPhone, and whether the band knows our player. */
+  private musicPlaying = false;
+  private playerAnnounced = false;
   private settings: BandSettings = {};
   private bandGoals: Partial<ActivityGoals> = {};
   private pendingGoals: { goals: Omit<ActivityGoals, 'calories'>; uuid: string; updatedMs: number } | null = null;
@@ -195,9 +215,10 @@ export class BandSession {
       const tiles = parseTiles(whole.message);
       if (tiles) out.events.push({ type: 'tiles', tiles });
     }
-    else if (whole.service === Service.media) {
-      const state = mediaChangedState(whole.message);
-      if (state !== null) this.send(out, Service.media, mediaChangedReply(state));
+    else if (whole.service === Service.media) this.onMedia(out, whole.message);
+    else if (whole.service === Service.findPhone) {
+      // Band → Find My Phone: 00 start, 01 stop (owner's test, D-106).
+      if (whole.message.length >= 1 && whole.message[0] <= 1) out.events.push({ type: 'find-phone', ringing: whole.message[0] === 0 });
     }
     return out;
   }
@@ -355,6 +376,41 @@ export class BandSession {
     }
     this.send(out, Service.weather, bytes);
     return out;
+  }
+
+  /** The iPhone's "something is playing" changed: tell the band's music screen. */
+  setMusicPlaying(playing: boolean): Output {
+    const out: Output = { writes: [], events: [] };
+    if (playing === this.musicPlaying) return out;
+    this.musicPlaying = playing;
+    if (this.playerAnnounced) this.send(out, Service.media, playbackStateResponse(playing ? Playback.playing : Playback.paused));
+    return out;
+  }
+
+  private onMedia(out: Output, m: Bytes): void {
+    const id = mediaRequestId(m);
+    const playback = () => playbackStateResponse(this.musicPlaying ? Playback.playing : Playback.paused);
+    if (id === MediaRequest.mediaChanged) {
+      const state = mediaChangedState(m);
+      if (state !== null) {
+        this.send(out, Service.media, mediaChangedReply(state));
+        out.events.push({ type: 'media-screen', state });
+      }
+      if (!this.playerAnnounced) {
+        this.playerAnnounced = true;
+        this.send(out, Service.media, appCountResponse());
+        this.send(out, Service.media, metadataResponse());
+        this.send(out, Service.media, playback());
+      }
+    } else if (id === MediaRequest.metadata) this.send(out, Service.media, metadataResponse());
+    else if (id === MediaRequest.playbackState) this.send(out, Service.media, playback());
+    else if (id === MediaRequest.capability) this.send(out, Service.media, capabilityResponse());
+    else if (id === MediaRequest.volumeInfo) this.send(out, Service.media, volumeInfoResponse(8));
+    else if (id === MediaRequest.appInfo) this.send(out, Service.media, appInfoResponse());
+    else if (id === MediaRequest.remoteControl) {
+      const action = parseRemoteControl(m);
+      if (action) out.events.push({ type: 'media-remote', action });
+    }
   }
 
   /** Ask the band for its tiles (it also sends them by itself at every connection). */

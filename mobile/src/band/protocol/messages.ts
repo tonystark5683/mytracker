@@ -7,6 +7,7 @@ import { type Bytes, concat, le16, utf8 } from './bytes';
 
 export const Service = {
   oobe: 1,
+  findPhone: 2,
   call: 3,
   location: 4,
   weather: 5,

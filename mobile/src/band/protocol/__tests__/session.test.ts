@@ -205,7 +205,35 @@ describe('BandSession: media screen-state messages (D-056)', () => {
   it('answers 01 01 <state> with 57 01 01 <state>', () => {
     const { band, s } = readySession();
     const out = feed(s, band.frames(Service.media, fromHex('010102')));
-    expect(band.read(out)).toEqual(['media:57010102']);
+    const sent = band.read(out);
+    expect(sent[0]).toBe('media:57010102');
+    // First time: also announce the "iPhone music" player (Cycle 8, D-108).
+    expect(sent.slice(1).map((m) => m.slice(0, 8))).toEqual(['media:d8', 'media:d1', 'media:d2']);
+    expect(band.read(feed(s, band.frames(Service.media, fromHex('010101'))))).toEqual(['media:57010101']);
+  });
+});
+
+describe('BandSession: music and find my phone (Cycle 8)', () => {
+  it('passes a pressed music button on, ignores the release', () => {
+    const { band, s } = readySession();
+    expect(events(feed(s, band.frames(Service.media, fromHex('0401020202'))), 'media-remote')).toEqual([{ type: 'media-remote', action: 'playPause' }]);
+    expect(events(feed(s, band.frames(Service.media, fromHex('0401020201'))), 'media-remote')).toEqual([]);
+  });
+
+  it('tells the band when music starts or stops, once the player is announced', () => {
+    const { band, s } = readySession();
+    expect(band.read(s.setMusicPlaying(true))).toEqual([]); // band hasn't opened music yet
+    feed(s, band.frames(Service.media, fromHex('010101')));
+    const sent = band.read(s.setMusicPlaying(false));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].startsWith('media:d2040102')).toBe(true); // paused
+    expect(band.read(s.setMusicPlaying(false))).toEqual([]); // no change, nothing sent
+  });
+
+  it('reports Find My Phone start and stop from the band', () => {
+    const { band, s } = readySession();
+    expect(events(feed(s, band.frames(Service.findPhone, fromHex('00'))), 'find-phone')).toEqual([{ type: 'find-phone', ringing: true }]);
+    expect(events(feed(s, band.frames(Service.findPhone, fromHex('01'))), 'find-phone')).toEqual([{ type: 'find-phone', ringing: false }]);
   });
 });
 
