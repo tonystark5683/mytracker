@@ -7,14 +7,16 @@ import { type DayBar, WeekBars } from '@/components/charts/week-bars';
 import { CalmCard } from '@/components/ui/calm-card';
 import { PunchTile } from '@/components/ui/punch-tile';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { Stagger } from '@/components/ui/stagger';
 import { stepsByDay } from '@/health/detail';
 import { lastDays, weekdayLong, weekdayShort } from '@/health/days';
-import { GOALS } from '@/health/goals';
+import { useGoals } from '@/health/goals';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Steps (screen doc: .claude/screens/steps.md): punch week chart + calm totals. */
 export default function StepsScreen() {
   const t = useMidnightPop();
+  const { goals: GOALS } = useGoals();
   const db = useSQLiteContext();
   const { savedVersion } = useBand().state;
   const [days, setDays] = useState<(DayBar & { meters: number })[]>([]);
@@ -44,6 +46,7 @@ export default function StepsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content}>
+      <Stagger>
       <ScreenHeader title="Steps" />
       <PunchTile>
         <Text style={[styles.tileTitle, { color: t.ink }]}>Last 7 days</Text>
@@ -62,6 +65,7 @@ export default function StepsScreen() {
       <Text style={[styles.note, { color: t.mute }]}>
         Floors and workouts come later: the band&apos;s data for them isn&apos;t decoded yet. History builds up from the day the band was set up with MyTracker.
       </Text>
+      </Stagger>
     </ScrollView>
   );
 }

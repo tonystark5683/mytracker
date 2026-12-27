@@ -7,7 +7,8 @@ import { STAGES, StageTimeline } from '@/components/charts/stage-timeline';
 import { CalmCard } from '@/components/ui/calm-card';
 import { PopHero } from '@/components/ui/pop-hero';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { type SleepNight, sleepNight } from '@/health/detail';
+import { Stagger } from '@/components/ui/stagger';
+import { type SleepDay, sleepDay } from '@/health/detail';
 import { clock, hm, startOfDay, weekdayLong } from '@/health/days';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
@@ -17,19 +18,21 @@ export default function SleepScreen() {
   const db = useSQLiteContext();
   const { savedVersion } = useBand().state;
   const [offset, setOffset] = useState(0);
-  const [night, setNight] = useState<SleepNight | null | undefined>(undefined);
+  const [day, setDay] = useState<SleepDay | null | undefined>(undefined);
+  const night = day?.night ?? (day === null ? null : undefined);
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
-    sleepNight(db, startOfDay(now, offset), startOfDay(now, offset + 1))
-      .then(setNight)
-      .catch(() => setNight(null));
+    sleepDay(db, startOfDay(now, offset), startOfDay(now, offset + 1))
+      .then(setDay)
+      .catch(() => setDay(null));
   }, [db, savedVersion, offset, now]);
 
   const dayLabel = offset === 0 ? 'Last night' : `Night before ${weekdayLong(startOfDay(now, offset))}`;
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content}>
+      <Stagger>
       <ScreenHeader title="Sleep" />
       <View style={styles.nav}>
         <NavButton label="‹" hint="Earlier night" onPress={() => setOffset((o) => o - 1)} />
@@ -73,7 +76,22 @@ export default function SleepScreen() {
               </Text>
             </CalmCard>
           )}
-          <Text style={[styles.note, { color: t.mute }]}>Sleep stages are still being checked against the band&apos;s own sleep screen.</Text>
+          {day && day.naps.length > 0 ? (
+            <CalmCard title="Naps">
+              {day.naps.map((n) => (
+                <View key={n.bedMs} style={styles.row} accessible accessibilityLabel={`Nap ${clock(n.bedMs)} to ${clock(n.wakeMs)}, ${hm(n.asleepMinutes)}`}>
+                  <Text style={[styles.rowLabel, { color: t.text }]}>
+                    {clock(n.bedMs)} – {clock(n.wakeMs)}
+                  </Text>
+                  <Text style={[styles.rowValue, { color: t.text }]}>{hm(n.asleepMinutes)}</Text>
+                </View>
+              ))}
+              <View style={[styles.row, styles.total, { borderTopColor: t.line }]} accessible accessibilityLabel={`Total sleep ${hm(day.totalMinutes)}`}>
+                <Text style={[styles.rowLabel, { color: t.text }]}>Total sleep</Text>
+                <Text style={[styles.rowValue, { color: t.text }]}>{hm(day.totalMinutes)}</Text>
+              </View>
+            </CalmCard>
+          ) : null}
         </>
       ) : night === null ? (
         <CalmCard>
@@ -82,6 +100,7 @@ export default function SleepScreen() {
           </Text>
         </CalmCard>
       ) : null}
+      </Stagger>
     </ScrollView>
   );
 }
@@ -114,4 +133,5 @@ const styles = StyleSheet.create({
   rowLabel: { flex: 1, fontFamily: Font.semibold, fontSize: 15 },
   rowValue: { fontFamily: Font.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
   note: { fontFamily: Font.medium, fontSize: 13, lineHeight: 18 },
+  total: { borderTopWidth: 1, paddingTop: 10, marginTop: 2 },
 });

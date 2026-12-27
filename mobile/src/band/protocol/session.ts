@@ -55,6 +55,9 @@ import {
   notificationCapabilityRequest,
   parseNotificationAck,
 } from './alerts';
+import { type BandSettings, encodeSettingChange, fullSettingsRequest, parseSettingsReply, readBackRequest, type SettingChange } from './settings';
+import { allFacesRequest, installedFacesRequest, parseFaceSelection, parseFacesReply, selectFaceRequest, type WatchFace } from './faces';
+import { type ActivityGoals, DEFAULT_BAND_CALORIES, goalObservations, goalsRequest, goalsResult, validGoals } from './goals';
 import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
 import { parseVitals, type VitalSample } from './vitals';
 import { decodeFrame, encodeMessage, handshakeMtu, handshakeReply, isHandshakeRequest, Reassembler } from './sap';
@@ -83,6 +86,12 @@ export type BandEvent =
     }
   | { type: 'log'; direction: 'rx' | 'tx'; service: string; hex: string }
   | { type: 'notification-ack'; seq: number; accepted: boolean }
+  // Cycle 7: band settings, watch faces, goals
+  | { type: 'settings'; settings: BandSettings }
+  | { type: 'faces'; faces: WatchFace[] }
+  | { type: 'face-selected'; wireId: number; changed: boolean }
+  | { type: 'goals-result'; accepted: boolean }
+  | { type: 'band-goals'; goals: Partial<ActivityGoals> }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
@@ -117,6 +126,11 @@ export class BandSession {
   private notificationSeq = 0;
   private notificationQueue: { at: number; n: OutgoingNotification }[] = [];
   private pendingAcks = new Map<number, Bytes>();
+  private settings: BandSettings = {};
+  private bandGoals: Partial<ActivityGoals> = {};
+  private pendingGoals: { goals: Omit<ActivityGoals, 'calories'>; uuid: string; updatedMs: number } | null = null;
+  private goalsSequence: number | null = null;
+  private triedInstalledFaces = false;
 
   constructor(
     private readonly clock: Clock,
@@ -168,6 +182,7 @@ export class BandSession {
     else if (whole.service === Service.settings) this.onSettings(out, whole.message);
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
     else if (whole.service === Service.notifications) this.onNotifications(out, whole.message);
+    else if (whole.service === Service.watchFace) this.onFaces(out, whole.message);
     else if (whole.service === Service.media) {
       const state = mediaChangedState(whole.message);
       if (state !== null) this.send(out, Service.media, mediaChangedReply(state));
@@ -257,6 +272,81 @@ export class BandSession {
     }
   }
 
+  // ------------------------------------------------- settings, faces, goals (Cycle 7)
+
+  /** What the band last reported (empty until its settings reply arrives). */
+  get bandSettings(): BandSettings {
+    return { ...this.settings };
+  }
+
+  requestSettings(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.settings, fullSettingsRequest);
+    return out;
+  }
+
+  /** Change one setting, then ask for it back so the screen shows the band's real value. */
+  changeSetting(change: SettingChange): Output {
+    const out: Output = { writes: [], events: [] };
+    let bytes: Bytes;
+    try {
+      bytes = encodeSettingChange(change);
+    } catch (e) {
+      out.events.push({ type: 'error', message: `Setting not sent: ${(e as Error).message}` });
+      return out;
+    }
+    this.send(out, Service.settings, bytes);
+    const readBack = readBackRequest(change.key);
+    if (readBack) this.send(out, Service.settings, readBack);
+    return out;
+  }
+
+  requestFaces(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.triedInstalledFaces = false;
+    this.send(out, Service.watchFace, allFacesRequest);
+    return out;
+  }
+
+  selectFace(face: Pick<WatchFace, 'wireId' | 'style'>): Output {
+    const out: Output = { writes: [], events: [] };
+    const bytes = selectFaceRequest(face);
+    if (!bytes) out.events.push({ type: 'error', message: 'Choose this face on the band (touch and hold the watch face).' });
+    else this.send(out, Service.watchFace, bytes);
+    return out;
+  }
+
+  /**
+   * Set the band's step and active-minute goals (D-080). Calories stay as the band reported them
+   * (or the band's default). Waits for the health channel if it isn't ready yet.
+   */
+  setGoals(goals: Omit<ActivityGoals, 'calories'>, uuid: string, updatedMs: number): Output {
+    const out: Output = { writes: [], events: [] };
+    if (!validGoals({ ...goals, calories: DEFAULT_BAND_CALORIES })) {
+      out.events.push({ type: 'error', message: 'Goals out of the band\'s range (steps 1,000–50,000, active 30–360 min).' });
+      return out;
+    }
+    this.pendingGoals = { goals, uuid, updatedMs };
+    if (this.healthReadyAnnounced) this.sendGoals(out);
+    return out;
+  }
+
+  /** Find my band (D-078): ring like an incoming call until stopFindBand(). */
+  findBand(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, callEnable(true));
+    this.send(out, Service.call, callContact({ name: 'Find my band', number: '', millis: this.clock.nowMs() }));
+    this.send(out, Service.call, callState(CallState.ringing));
+    return out;
+  }
+
+  stopFindBand(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.call, callState(CallState.ended));
+    if (!this.callAlertsOn) this.send(out, Service.call, callEnable(false));
+    return out;
+  }
+
   /** Send the phone's time and time zone again. */
   syncTime(): Output {
     const out: Output = { writes: [], events: [] };
@@ -317,12 +407,40 @@ export class BandSession {
       // Alerts (Cycle 5): the band must answer the notification capability request before notifications.
       this.send(out, Service.notifications, notificationCapabilityRequest);
       this.send(out, Service.call, callEnable(this.callAlertsOn));
+      // Cycle 7: the band's current settings for the Band tab.
+      this.send(out, Service.settings, fullSettingsRequest);
     }
   }
 
   private onSettings(out: Output, message: Bytes): void {
     const battery = parseBattery(message);
-    if (battery) out.events.push({ type: 'battery', battery });
+    if (battery) {
+      out.events.push({ type: 'battery', battery });
+      return;
+    }
+    const changed = parseSettingsReply(message);
+    if (changed && Object.keys(changed).length > 0) {
+      this.settings = { ...this.settings, ...changed };
+      out.events.push({ type: 'settings', settings: { ...this.settings } });
+    }
+  }
+
+  private onFaces(out: Output, message: Bytes): void {
+    const faces = parseFacesReply(message);
+    if (faces) {
+      out.events.push({ type: 'faces', faces });
+      return;
+    }
+    const sel = parseFaceSelection(message);
+    if (sel) {
+      out.events.push({ type: 'face-selected', wireId: sel.wireId, changed: sel.changed });
+      return;
+    }
+    // Some firmware answers "all faces" with an error: ask for the installed list once instead (Fit3Bridge).
+    if ((message[0] & 0x3f) === 0 && !this.triedInstalledFaces) {
+      this.triedInstalledFaces = true;
+      this.send(out, Service.watchFace, installedFacesRequest);
+    }
   }
 
   private onHealth(out: Output, raw: Bytes): void {
@@ -349,6 +467,7 @@ export class BandSession {
           this.healthReadyAnnounced = true;
           out.events.push({ type: 'health-ready', protocol: this.healthProtocol });
           this.sendRequestData(out);
+          if (this.pendingGoals) this.sendGoals(out);
         }
       }
     } else if (h.isRequest && h.id === HealthCommand.checkStatus) {
@@ -361,6 +480,11 @@ export class BandSession {
     } else if (h.isRequest && h.id === HealthCommand.syncData) {
       const dataType = message.length > 5 ? message[5] : null;
       out.events.push({ type: 'health-data', dataType, bytes: message.length });
+      const goals = goalObservations(message);
+      if (Object.keys(goals).length > 0) {
+        this.bandGoals = { ...this.bandGoals, ...goals };
+        out.events.push({ type: 'band-goals', goals: { ...this.bandGoals } });
+      }
       const intervals = parseStepIntervals(message);
       if (intervals) {
         this.steps = mergeStepIntervals(this.steps, intervals);
@@ -379,6 +503,9 @@ export class BandSession {
       const ack = syncDataAck(message);
       if (ack && this.options.ackAfterSave) this.pendingAcks.set(batch, ack);
       else if (ack) this.send(out, Service.health, ack);
+    } else if (this.goalsSequence !== null && goalsResult(message, this.goalsSequence) !== null) {
+      out.events.push({ type: 'goals-result', accepted: goalsResult(message, this.goalsSequence) === true });
+      this.goalsSequence = null;
     } else {
       const accepted = requestDataAccepted(message);
       if (accepted !== null) out.events.push({ type: 'health-request-accepted', sequence: accepted });
@@ -386,6 +513,26 @@ export class BandSession {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  private sendGoals(out: Output): void {
+    const p = this.pendingGoals;
+    if (!p) return;
+    this.pendingGoals = null;
+    this.healthSequence = (this.healthSequence % 0xffff) + 1;
+    this.goalsSequence = this.healthSequence;
+    const calories = this.bandGoals.calories ?? DEFAULT_BAND_CALORIES;
+    this.send(
+      out,
+      Service.health,
+      goalsRequest({
+        sequence: this.goalsSequence,
+        goals: { ...p.goals, calories },
+        updatedMs: p.updatedMs,
+        offsetMs: this.clock.utcOffsetSeconds() * 1000,
+        uuid: p.uuid,
+      }),
+    );
+  }
 
   private sendRequestData(out: Output): void {
     this.healthSequence = (this.healthSequence % 0xffff) + 1;

@@ -11,6 +11,8 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const H = 170;
 const TOP = 22;
 const BOTTOM = 22;
+/** Any day with steps shows at least this much bar, so low days stay visible (D-101). */
+const MIN_BAR = 6;
 
 export type DayBar = { label: string; longLabel: string; steps: number; isToday: boolean };
 
@@ -21,7 +23,11 @@ export type DayBar = { label: string; longLabel: string; steps: number; isToday:
 export function WeekBars({ days, goal }: { days: DayBar[]; goal: number }) {
   const t = useMidnightPop();
   const [width, setWidth] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+  // Today is selected when the page opens, so its count shows (D-101).
+  const [picked, setPicked] = useState<number | null>(() => {
+    const i = days.findIndex((d) => d.isToday);
+    return i >= 0 ? i : null;
+  });
   const progress = useDrawIn(`${days.map((d) => d.steps).join(',')}-${width}`, 900);
   const max = Math.max(goal * 1.15, ...days.map((d) => d.steps));
   const plotH = H - TOP - BOTTOM;
@@ -53,6 +59,7 @@ export function WeekBars({ days, goal }: { days: DayBar[]; goal: number }) {
                 cx={slot * i + slot / 2}
                 barW={barW}
                 top={y(d.steps)}
+                hasSteps={d.steps > 0}
                 base={TOP + plotH}
                 met={d.steps >= goal}
                 progress={progress}
@@ -70,12 +77,13 @@ export function WeekBars({ days, goal }: { days: DayBar[]; goal: number }) {
   );
 }
 
-function Bar({ cx, barW, top, base, met, progress, onPress, label, bold }: {
-  cx: number; barW: number; top: number; base: number; met: boolean;
+function Bar({ cx, barW, top, base, hasSteps, met, progress, onPress, label, bold }: {
+  cx: number; barW: number; top: number; base: number; hasSteps: boolean; met: boolean;
   progress: ReturnType<typeof useDrawIn>; onPress: () => void; label: string; bold: boolean;
 }) {
   const t = useMidnightPop();
-  const full = Math.max(0, base - top);
+  const full = hasSteps ? Math.max(MIN_BAR, base - top) : 0;
+  const barTop = base - full;
   const props = useAnimatedProps(() => ({ y: base - full * progress.value, height: full * progress.value }));
   return (
     <G>
@@ -84,7 +92,7 @@ function Bar({ cx, barW, top, base, met, progress, onPress, label, bold }: {
       {full > 0 ? (
         <AnimatedRect x={cx - barW / 2} width={barW} rx={4} fill={met ? t.accent : t.white} stroke={t.ink} strokeWidth={2} animatedProps={props} onPress={onPress} />
       ) : null}
-      {met ? <Path d={`M${cx - 5} ${top - 9} l4 4 l7 -8`} stroke={t.ink} strokeWidth={2.2} fill="none" strokeLinecap="round" /> : null}
+      {met ? <Path d={`M${cx - 5} ${barTop - 9} l4 4 l7 -8`} stroke={t.ink} strokeWidth={2.2} fill="none" strokeLinecap="round" /> : null}
       <SvgText x={cx} y={base + 16} fill={t.ink} fontSize={12} fontFamily={bold ? Font.extrabold : Font.medium} textAnchor="middle">
         {label}
       </SvgText>

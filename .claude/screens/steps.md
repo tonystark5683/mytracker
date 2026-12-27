@@ -37,3 +37,4 @@ None yet.
 |---|---|
 | 2026-12-26 | Designed in the HTML preview |
 | 2026-12-26 | Approved in Midnight Pop style |
+| 2026-12-27 | Today selected when the page opens; days with steps get at least a 6 pt bar (D-101) |

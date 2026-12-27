@@ -99,6 +99,8 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
   private var notifyChar: CBCharacteristic?
   private var writeChar: CBCharacteristic?
   private var outbox: [Data] = []
+  /// Set while an old link is being dropped so we can connect again (BUG-011).
+  private var reconnectAfterDrop: UUID?
   private var writing = false
 
   init(module: Fit3BleModule) {
@@ -158,12 +160,22 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       self.peripheral = p
       p.delegate = self
       self.emit("onConnection", ["state": "connecting"])
-      m.connect(p, options: nil)
+      // A link left over from before (e.g. a JavaScript reload in the dev build) gets no new handshake
+      // from the band: drop it first and connect again when iOS reports it gone (BUG-011).
+      // A pending (.connecting) request is already a new link, so only a live one is dropped.
+      if p.state == .connected {
+        self.reconnectAfterDrop = p.identifier
+        m.cancelPeripheralConnection(p)
+      } else {
+        self.reconnectAfterDrop = nil
+        m.connect(p, options: nil)
+      }
     }
   }
 
   func disconnect() {
     queue.async {
+      self.reconnectAfterDrop = nil // the user wants it off: don't reconnect
       if let p = self.peripheral { self.manager?.cancelPeripheralConnection(p) }
     }
   }
@@ -209,6 +221,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       scanIfReady()
     } else if peripheral != nil {
       // iOS drops every link here without calling didDisconnectPeripheral.
+      reconnectAfterDrop = nil
       reset()
       peripheral = nil
       emit("onConnection", ["state": "disconnected", "message": "Bluetooth is \(Fit3Link.name(of: central.state))"])
@@ -235,12 +248,19 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
 
   func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
     guard isCurrent(peripheral) else { return }
+    reconnectAfterDrop = nil
     emit("onConnection", ["state": "failed", "message": error?.localizedDescription ?? "Could not connect"])
     reset()
   }
 
   func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
     guard isCurrent(peripheral) else { return }
+    if reconnectAfterDrop == peripheral.identifier {
+      reconnectAfterDrop = nil
+      reset()
+      central.connect(peripheral, options: nil)
+      return
+    }
     var body: [String: Any] = ["state": "disconnected"]
     if let error = error { body["message"] = error.localizedDescription }
     emit("onConnection", body)

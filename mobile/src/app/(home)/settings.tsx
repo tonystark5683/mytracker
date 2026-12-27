@@ -6,9 +6,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useBand } from '@/band/band-link';
+import { type AlertPrefs, hhmm } from '@/band/alert-filter';
 import { CalmCard } from '@/components/ui/calm-card';
-import { GOALS } from '@/health/goals';
+import { GOAL_STEPS, type Goals, useGoals } from '@/health/goals';
+import { Stepper } from '@/components/ui/stepper';
+import { Stagger } from '@/components/ui/stagger';
 import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
+import { IS_IPAD, useServerSync } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Settings (D-045): account, goals, band, personal health info, about. Calm cards only. */
@@ -40,6 +44,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Stagger>
       <Stack.Screen
         options={{
           headerStyle: { backgroundColor: t.app },
@@ -53,18 +58,14 @@ export default function SettingsScreen() {
         <Button label="Sign out" onPress={onSignOut} danger />
       </CalmCard>
 
-      <CalmCard title="Daily goals">
-        <Row label="Steps" value={GOALS.steps.toLocaleString('en-US')} />
-        <Row label="Active minutes" value={String(GOALS.activeMinutes)} />
-        <Row label="Sleep" value={`${GOALS.sleepMinutes / 60} h`} />
-        <Text style={[styles.note, { color: t.mute }]}>Editing goals comes in a later update.</Text>
-      </CalmCard>
+      <GoalsCard />
 
       <CalmCard title="My band">
         <Row label="Band" value={remembered?.name ?? 'None yet'} />
         <Row label="Status" value={statusText(connection)} />
         {remembered ? (
           <>
+            <Button label="Band settings" onPress={() => router.push('/band-settings')} />
             {connection !== 'ready' ? <Button label="Reconnect" onPress={band.sync} /> : null}
             <Button label="Forget this band" onPress={onForget} danger />
           </>
@@ -82,6 +83,8 @@ export default function SettingsScreen() {
         <NumberField settingKey="profile.birthYear" label="Birth year" unit="" min={1900} max={new Date().getFullYear()} />
       </CalmCard>
 
+      <CloudCard />
+
       <BackgroundCard />
 
       <ErrorLogCard />
@@ -93,7 +96,33 @@ export default function SettingsScreen() {
           open-source projects Fit3-App and Fit3Bridge (GPL-3.0).
         </Text>
       </CalmCard>
+      </Stagger>
     </ScrollView>
+  );
+}
+
+/** Daily goals (D-089): steps and active minutes also go to the band (D-080). */
+function GoalsCard() {
+  const t = useMidnightPop();
+  const { goals, setGoal } = useGoals();
+  const item = (key: keyof Goals, label: string, format: (v: number) => string) => (
+    <Stepper
+      label={label}
+      value={goals[key]}
+      display={format(goals[key])}
+      min={GOAL_STEPS[key].min}
+      max={GOAL_STEPS[key].max}
+      step={GOAL_STEPS[key].step}
+      onChange={(v) => setGoal(key, v)}
+    />
+  );
+  return (
+    <CalmCard title="Daily goals">
+      {item('steps', 'Steps', (v) => v.toLocaleString('en-US'))}
+      {item('activeMinutes', 'Active minutes', (v) => `${v} min`)}
+      {item('sleepMinutes', 'Sleep', (v) => `${Math.floor(v / 60)} h${v % 60 ? ` ${v % 60} min` : ''}`)}
+      <Text style={[styles.note, { color: t.mute }]}>Steps and active minutes are also set on your band.</Text>
+    </CalmCard>
   );
 }
 
@@ -103,10 +132,28 @@ function AlertsCard() {
   const band = useBand();
   const calls = useSettingSwitch('alerts.calls', true, band.setCallAlerts);
   const keepAlive = useSettingSwitch('alerts.keepAlive', false, band.setKeepAlive);
+  const prefs = band.state.alertPrefs;
+  const setPrefs = (p: AlertPrefs) => band.setAlertPrefs(p);
+  const setQuiet = (k: 'startMin' | 'endMin', v: number) => setPrefs({ ...prefs, quiet: { ...prefs.quiet, [k]: v } });
   return (
     <CalmCard title="Alerts on the band">
       <Button label="Send a test buzz" onPress={band.testBuzz} />
       <ToggleRow label="Call alerts" hint="Band shows 'Incoming call' (iOS hides who's calling)" value={calls.value} onChange={calls.set} />
+      <ToggleRow label="Messages" hint="From your Messages automation in Shortcuts" value={prefs.messages} onChange={(v) => setPrefs({ ...prefs, messages: v })} />
+      <ToggleRow label="Mail" hint="From your Mail automation in Shortcuts" value={prefs.mail} onChange={(v) => setPrefs({ ...prefs, mail: v })} />
+      <ToggleRow label="Other" hint="Any other Shortcut that uses Send to band" value={prefs.other} onChange={(v) => setPrefs({ ...prefs, other: v })} />
+      <ToggleRow
+        label="Quiet hours"
+        hint={`Messages, Mail and Other stay off the band ${hhmm(prefs.quiet.startMin)}–${hhmm(prefs.quiet.endMin)}. Calls still ring.`}
+        value={prefs.quiet.on}
+        onChange={(v) => setPrefs({ ...prefs, quiet: { ...prefs.quiet, on: v } })}
+      />
+      {prefs.quiet.on ? (
+        <>
+          <Stepper label="From" value={prefs.quiet.startMin} display={hhmm(prefs.quiet.startMin)} min={0} max={23 * 60 + 30} step={30} onChange={(v) => setQuiet('startMin', v)} />
+          <Stepper label="Until" value={prefs.quiet.endMin} display={hhmm(prefs.quiet.endMin)} min={0} max={23 * 60 + 30} step={30} onChange={(v) => setQuiet('endMin', v)} />
+        </>
+      ) : null}
       <ToggleRow
         label="Keep running for call alerts"
         hint="Calls reach the band only while MyTracker runs. This keeps it running in the background with silent audio, which uses more battery."
@@ -148,6 +195,28 @@ function ToggleRow({ label, hint, value, onChange }: { label: string; hint: stri
       </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.card2 }} accessibilityLabel={label} />
     </View>
+  );
+}
+
+/** Server sync status (Cycle 6): iPhone uploads, iPad downloads. */
+function CloudCard() {
+  const t = useMidnightPop();
+  const { status, syncNow } = useServerSync();
+  const when = status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
+  return (
+    <CalmCard title="Cloud backup">
+      <Row label={IS_IPAD ? 'Last download' : 'Last upload'} value={status.running ? 'Syncing…' : when} />
+      {!IS_IPAD ? <Row label="Waiting to upload" value={`${status.waiting} records`} /> : null}
+      {status.lastError ? (
+        <Text style={[styles.note, { color: t.mute }]}>Last try didn&apos;t reach the server ({status.lastError}). It tries again automatically.</Text>
+      ) : null}
+      <Button label="Sync now" onPress={syncNow} />
+      <Text style={[styles.note, { color: t.mute }]}>
+        {IS_IPAD
+          ? 'This iPad shows the history your iPhone uploads. Data is stored in your MyTracker server and MongoDB, only for your account.'
+          : 'Your health history is copied to your own MyTracker server (MongoDB), so your iPad can show it. Only your account can read it.'}
+      </Text>
+    </CalmCard>
   );
 }
 
@@ -248,7 +317,7 @@ function Button({ label, onPress, danger }: { label: string; onPress: () => void
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       <Text style={[styles.buttonText, { color: danger ? t.danger : t.text }]}>{label}</Text>
     </Pressable>
   );

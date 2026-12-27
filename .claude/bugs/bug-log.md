@@ -20,6 +20,23 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 
 ## Bugs
 
+### BUG-008: Cycle 6 review: sync could skip, loop, block or lock out (8 findings + 1 minor)
+- Found: 2026-12-27, cycle 6, `/code-review` (medium) on `main...feature/backend-ipad`; `/security-review` found no vulnerabilities
+- Status: Fixed (2026-12-27)
+- Feature: [data-sync](../features/data-sync.md)
+- Findings and fixes:
+  1. iPad paging could skip rows (one time cursor across four collections; many rows in one millisecond). Fix: opaque cursor per collection with (time, id) of the last row sent.
+  2. Rows still being written during an iPad read could be missed. Fix: once caught up, the cursor steps back 60 s (re-downloading a minute is harmless: saves are idempotent).
+  3. Sync re-ran on every render (unstable `dataChanged` / `getToken`). Fix: stable callback + ref.
+  4. The v5 migration wasn't crash-safe (duplicate column on the next launch). Fix: add each `uploaded` column only if missing.
+  5. A row changed during an upload could be marked uploaded with old values on the server. Fix: mark only rows where every sent column still matches.
+  6. One invalid record made every upload fail with 400. Fix: the server skips invalid records and reports `skipped`.
+  7. One incomplete server record could make every iPad download fail. Fix: the server requires the fields the phone stores as NOT NULL; the app also skips incomplete rows.
+  8. Keep-awake ping also needed NODE_ENV=production (undocumented). Fix: starts whenever API_URL is set.
+  9. (minor) No rate limit. Fix: 120 data requests per minute per signed-in user (express-rate-limit).
+- Security-review note applied: server error logs show only the error name/code/message, never the failed records.
+- Guarded by: backend tests (skip invalid, paging with limit 7 over 30 same-ms rows, rate limit, bad/evil cursor) and app tests (crash-safe migration, cursor URL).
+
 ### BUG-007: Cycle 5 review: alerts could be lost or stop (8 findings)
 - Found: 2026-12-27, cycle 5 task 8, `/code-review` (medium) on `main...feature/alerts-sync`
 - Status: Fixed in code (2026-12-27); Swift checked by the next build; calls checked on the iPhone with the call test (on hold, D-069)
@@ -103,3 +120,54 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 - Cause: `clerk init` did not install `expo-secure-store`, an optional peer of `@clerk/expo` that `@clerk/expo/token-cache` needs.
 - Fix: `npx expo install expo-secure-store` (adds its config plugin to `app.json`). Checked the other peers Clerk loads for our flows (expo-auth-session, expo-web-browser, expo-constants): all present.
 - Guarded by: `npx expo export --platform ios` must bundle with no errors before any device test (also confirms no `sk_` secret in the bundle).
+
+### BUG-009: Settings test reports BAD although the band took the change
+- Found: 2026-12-27, cycle 7, owner's first Settings test on the iPhone
+- Status: Fixed in code (2026-12-27), waiting for a re-run
+- Feature: [band-settings](../features/band-settings.md)
+- Steps to reproduce: Band lab → Settings test.
+- Expected: each change read back with its new value.
+- Actual: `TEST BAD alwaysOn: set true, read undefined` (also raise/touch to wake, auto brightness, timeout, vibration, sleep and theatre mode). Brightness ended at level 2 instead of 5.
+- Cause: on firmware AZA3 the single read requests (06, 07, 03) are answered with an empty ack (46, 47, 43) and 0b/0d get no reply; only "read all settings" (20) returns values. Fit3-App's single-read parsing doesn't match this band. Brightness: turning auto brightness on and off leaves the level where auto set it.
+- Fix: `readBackRequest` returns read-all (20) for every setting, null for sleep/theatre (checked by eye); the test puts brightness back after the auto-brightness check.
+- Test: `settings.test.ts` "reads back with read-all-settings", "ignores the empty ack"; `session.test.ts` sleep mode sends no read-back.
+
+### BUG-010: A call during another call (WhatsApp) doesn't reach the band
+- Found: 2026-12-27, cycle 7, owner on a WhatsApp call got a phone call; the band showed nothing
+- Status: Fixed in Swift (2026-12-27); **needs a new build** to reach the phone (builds at the end, D-076)
+- Feature: [call-alerts](../features/call-alerts.md)
+- Cause: `Fit3CallMonitor` tracked one call (`ringing`). An answered incoming WhatsApp call (CallKit) stayed in it until it ended, so the next incoming call was ignored. (The band may also have been disconnected then, see BUG-011.)
+- Fix: track every incoming call (`incoming[uuid] = answered`); the newest ringing call is the one the band shows (`bandCall`); only its answer/end/missed goes to the band, so ending the WhatsApp call doesn't stop the new call ringing.
+- Test: Swift has no unit tests here; device check after the next build: be on a WhatsApp call, get a phone call → band rings.
+
+### BUG-011: After a reload in the dev build the band shows "not connected" and doesn't come back
+- Found: 2026-12-27, cycle 7 (twice); swiping the app away and reopening fixes it
+- Status: Fixed in Swift (2026-12-27); **needs a new build**. Only the dev build reloads JavaScript; the Release build is not affected in normal use.
+- Cause (likely): the reload restarts JavaScript but the native Bluetooth link stays up. The app's reconnect calls `connect` on a peripheral that is already connected; the band sends its handshake only on a new connection, so setup never starts.
+- Fix: `connect` drops a link that is still connected/connecting and connects again when iOS reports it gone (`reconnectAfterDrop`); Disconnect clears the flag.
+- Test: device check after the next build: Reload in the dev build → band reconnects by itself.
+
+Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 'GOALS' doesn't exist` (08:43, Fast Refresh): the Today screen was reloaded while the goals change was half saved (import changed, the `useGoals()` line added a few seconds later). Not in the current code; safe to clear.
+
+### BUG-012: Sleep page shows a daytime nap as "Last night"
+- Found: 2026-12-27, cycle 7 design review (owner's screenshot)
+- Status: Fixed (2026-12-27), owner checked on the iPhone
+- Feature: [health-data](../features/health-data.md), screen [sleep](../screens/sleep.md)
+- Actual: Sleep page "Last night: Asleep 2h 18m, 10:42 AM – 1:01 PM" while Today showed 8h 09m.
+- Cause: `sleepNight` took the latest episode that ended in the day (the nap), not the night; Today sums all episodes of the day.
+- Fix: `sleepDay` returns the longest episode as the night (with stages), the others as naps, and the day total (same as Today).
+- Test: `detail.test.ts` night + nap.
+
+### BUG-013: Cycle 7 code review (6 findings)
+- Found: 2026-12-27, cycle 7, `/code-review` (high) on `feature/backend-ipad...feature/band-settings`; security review: no vulnerabilities
+- Status: Fixed (2026-12-27); the two Swift fixes ship with the final build (D-096)
+- Findings and fixes:
+  1. Band settings page said "didn't confirm" 6 s after a confirmed change. Fix: a timeout counts only if the band hasn't reported since the change.
+  2. Swift `reconnectAfterDrop` could stay set (Bluetooth off, failed connect) and hide a later real disconnect. Fix: drop-and-reconnect only for a live link; flag cleared on Bluetooth off, failed connect and normal connect.
+  3. Swift: with two ringing calls, ending the newer one lost the older one on the band. Fix: calls kept in order; the newest still-ringing call is shown again.
+  4. Forget this band kept the old band's settings, faces and "goals sent" marker, so a new band never got the goals. Fix: `clearBandData` on forget and when a different band is remembered.
+  5. A Shortcut sent as Phone ignored the Call alerts switch. Fix: `alertDecision(..., callAlertsOn)`; quiet hours still don't apply to it (like calls, D-092).
+  6. A goal change made while the band was answering the previous one was never sent. Fix: retry after the band's answer or the 15 s timeout; in-flight cleared on disconnect.
+- Security note applied: Shortcuts app names are checked with hasOwnProperty, not `in`.
+- Test: `alert-filter.test.ts` "Shortcut sent as Phone"; 148 tests.
+

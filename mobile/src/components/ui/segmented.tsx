@@ -26,6 +26,6 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
-  item: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  item: { flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   text: { fontFamily: Font.bold, fontSize: 15 },
 });

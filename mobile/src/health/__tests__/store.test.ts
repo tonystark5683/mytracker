@@ -18,7 +18,7 @@ describe('health store (expo-sqlite)', () => {
   it('creates the tables once (migration is idempotent)', async () => {
     const db = await freshDb();
     await migrate(db);
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 4 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 5 });
   });
 
   it('sums today\'s steps, distance and calories; a resent minute replaces, never doubles', async () => {
@@ -87,8 +87,15 @@ describe('health store: active minutes and settings', () => {
 
   it('upgrades a version-1 database without losing data', async () => {
     const db = nodeDb();
+    // A real version-1 database (all four v1 tables).
     await db.execAsync(`CREATE TABLE steps (start_ms INTEGER PRIMARY KEY, steps INTEGER NOT NULL, walk INTEGER NOT NULL, run INTEGER NOT NULL,
-      meters REAL NOT NULL, kcal REAL NOT NULL, duration_ms INTEGER NOT NULL); PRAGMA user_version = 1;`);
+      meters REAL NOT NULL, kcal REAL NOT NULL, duration_ms INTEGER NOT NULL);
+      CREATE TABLE vitals (type INTEGER NOT NULL, start_ms INTEGER NOT NULL, measured_ms INTEGER NOT NULL, end_ms INTEGER,
+      value INTEGER, min INTEGER, max INTEGER, uuid TEXT, PRIMARY KEY (type, start_ms));
+      CREATE TABLE sleep_episodes (id TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, score INTEGER);
+      CREATE TABLE sleep_stages (sleep_id TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, kind INTEGER NOT NULL,
+      PRIMARY KEY (sleep_id, start_ms, end_ms));
+      PRAGMA user_version = 1;`);
     await db.runAsync('INSERT INTO steps VALUES (?, ?, ?, ?, ?, ?, ?)', day + H, 50, 50, 0, 35, 2, 60_000);
     await migrate(db);
     expect(await db.getFirstAsync<{ n: number }>('SELECT steps AS n FROM steps')).toEqual({ n: 50 });
@@ -130,5 +137,16 @@ describe('background activity counter (Cycle 4)', () => {
 
   it('nothing recorded', async () => {
     expect(await activitySince(await freshDb(), day)).toEqual({ messages: 0, wakes: 0, connectedMs: 0, hours: 0 });
+  });
+});
+
+describe('migration v5 is crash-safe (BUG-008)', () => {
+  it('finishes when an earlier launch added only some of the new columns', async () => {
+    const db = nodeDb();
+    await migrate(db);
+    // Pretend a launch was killed after adding the column to `steps` only.
+    await db.execAsync(`PRAGMA user_version = 4;`);
+    await migrate(db);
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version')).toEqual({ user_version: 5 });
   });
 });

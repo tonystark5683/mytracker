@@ -1,24 +1,26 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PopHero } from '@/components/ui/pop-hero';
 import { PunchButton } from '@/components/ui/punch-button';
+import { Stagger } from '@/components/ui/stagger';
 import { useBand } from '@/band/band-link';
 import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
 
 /**
- * Band lab: Cycle 1 debug screen to prove the iPhone can talk to the band.
- * Scan → connect → handshake/setup → battery, time, steps, with a live protocol log.
- * Screen doc: .claude/screens/band-lab.md
+ * Band tab (D-102): status, scan/connect, battery/steps/firmware, Band settings and Find my band.
+ * The Cycle 1 lab tools (Get steps, Set time, Settings test, protocol log) sit in a collapsed
+ * "Developer tools" card. Screen doc: .claude/screens/band-lab.md
  */
 export default function BandLabScreen() {
   const t = useMidnightPop();
   const band = useBand();
   const { watchLog } = band;
-  // The live protocol log updates only while this tab is open (golden rule 10).
-  useFocusEffect(useCallback(() => watchLog(), [watchLog]));
+  const [devOpen, setDevOpen] = useState(false);
+  // The live protocol log updates only while it's open on screen (golden rule 10).
+  useFocusEffect(useCallback(() => (devOpen ? watchLog() : undefined), [devOpen, watchLog]));
   const s = band.state;
   const connected = s.connection === 'ready';
 
@@ -40,10 +42,13 @@ export default function BandLabScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.app }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[styles.title, { color: t.text }]}>Band lab</Text>
+        <Stagger>
+        <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
+          Band
+        </Text>
 
         <PopHero>
-          <Text style={styles.heroLabel}>Galaxy Fit3</Text>
+          <Text style={styles.heroLabel}>{s.remembered?.name ?? 'Galaxy Fit3'}</Text>
           <Text style={styles.heroTitle}>{status}</Text>
           {s.message ? <Text style={styles.heroBody}>{s.message}</Text> : null}
           {s.available ? null : (
@@ -96,37 +101,65 @@ export default function BandLabScreen() {
                 <Text style={[styles.small, { color: t.text }]}>{s.healthReady ? 'Ready' : s.setup === 'ready' ? 'Starting…' : 'Waiting'}</Text>
               </View>
             </View>
-            <View style={styles.block}>
-              <PunchButton label="Get steps" onPress={band.readSteps} />
-              <View style={styles.row}>
-                <SmallButton label="Set time" onPress={band.syncTime} />
-                <SmallButton label="Battery" onPress={band.readBattery} />
-                <SmallButton label="Disconnect" onPress={band.disconnect} />
-              </View>
+            <View style={styles.row}>
+              <SmallButton label="Band settings" onPress={() => router.push('/band-settings')} />
+              <SmallButton label={s.findingBand ? 'Stop ringing' : 'Find my band'} onPress={s.findingBand ? band.stopFindBand : band.findBand} />
             </View>
           </>
         ) : null}
 
         <View style={card}>
-          <View style={styles.logHeader}>
-            <Text style={[styles.cardTitle, { color: t.text }]}>Protocol log</Text>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => Share.share({ message: band.logText() }).catch(() => {})}>
-              <Text style={[styles.link, { color: t.accent }]}>Share</Text>
-            </Pressable>
-          </View>
-          {s.log.length === 0 ? (
-            <Text style={label}>Nothing yet.</Text>
-          ) : (
-            s.log.slice(-60).map((l, i) => (
-              <Text key={`${l.at}-${i}`} style={[styles.log, { color: t.mute }]} selectable>
-                {l.text}
-              </Text>
-            ))
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: devOpen }}
+            onPress={() => setDevOpen((o) => !o)}
+            style={styles.devHeader}>
+            <Text style={[styles.cardTitle, { color: t.text }]}>Developer tools</Text>
+            <Text style={[styles.link, { color: t.mute }]}>{devOpen ? 'Hide' : 'Show'}</Text>
+          </Pressable>
+          {devOpen ? (
+            <View style={styles.block}>
+              {connected ? (
+                <>
+                  <View style={styles.row}>
+                    <SmallButton label="Get steps" onPress={band.readSteps} />
+                    <SmallButton label="Set time" onPress={band.syncTime} />
+                  </View>
+                  <View style={styles.row}>
+                    <SmallButton label="Battery" onPress={band.readBattery} />
+                    <SmallButton label="Disconnect" onPress={band.disconnect} />
+                  </View>
+                  {/* Cycle 7 (D-084): try every band setting on the real band; results go to the log. */}
+                  <SmallButton
+                    label={s.settingsTestRunning ? 'Testing… (~2 min)' : 'Settings test'}
+                    onPress={() => {
+                      if (!s.settingsTestRunning) band.runSettingsTest();
+                    }}
+                  />
+                </>
+              ) : null}
+              <View style={styles.logHeader}>
+                <Text style={[styles.cardTitle, { color: t.text }]}>Protocol log</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => Share.share({ message: band.logText() }).catch(() => {})}>
+                  <Text style={[styles.link, { color: t.accent }]}>Share</Text>
+                </Pressable>
+              </View>
+              {s.log.length === 0 ? (
+                <Text style={label}>Nothing yet.</Text>
+              ) : (
+                s.log.slice(-60).map((l, i) => (
+                  <Text key={`${l.at}-${i}`} style={[styles.log, { color: t.mute }]} selectable>
+                    {l.text}
+                  </Text>
+                ))
+              )}
+            </View>
+          ) : null}
         </View>
+        </Stagger>
       </ScrollView>
     </SafeAreaView>
   );
@@ -154,7 +187,7 @@ const styles = StyleSheet.create({
   block: { gap: 12 },
   card: { borderRadius: Radius.calm, borderWidth: 1, padding: 14, flexGrow: 1, flexBasis: '45%' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  label: { fontFamily: Font.semibold, fontSize: 12 },
+  label: { fontFamily: Font.semibold, fontSize: 13 },
   value: { fontFamily: Font.extrabold, fontSize: 28, letterSpacing: -1, marginTop: 4 },
   small: { fontFamily: Font.bold, fontSize: 14, marginTop: 6 },
   deviceRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
@@ -165,6 +198,7 @@ const styles = StyleSheet.create({
   smallBtnText: { fontFamily: Font.bold, fontSize: 14 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
   cardTitle: { fontFamily: Font.bold, fontSize: 16 },
-  logHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  logHeader: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  devHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   log: { fontFamily: 'Menlo', fontSize: 11, lineHeight: 15 },
 });

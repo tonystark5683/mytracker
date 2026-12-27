@@ -1,12 +1,14 @@
 import { useAuth } from '@clerk/expo';
 import { type ErrorBoundaryProps, Redirect, Stack } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BandProvider } from '@/band/band-link';
+import { BandProvider, useBand } from '@/band/band-link';
+import { GoalsProvider } from '@/health/goals';
 import { attachCrashLog, logCrash } from '@/health/crash-log';
 import { DB_NAME, migrate } from '@/health/store';
+import { ServerSyncProvider } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /** Signed-in area. Signed-out users are sent to sign-in. */
@@ -23,6 +25,7 @@ export default function HomeLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Today' }} />
+          <Stack.Screen name="band-settings" options={{ headerShown: true, title: 'Band settings', headerBackTitle: 'Settings' }} />
         </Stack>
       </BandWithStore>
     </SQLiteProvider>
@@ -42,7 +45,28 @@ function BandWithStore({ children }: { children: ReactNode }) {
       }),
     [db],
   );
-  return <BandProvider db={db}>{children}</BandProvider>;
+  return (
+    <BandProvider db={db}>
+      <GoalsWithBand db={db}>
+        <ServerSyncProvider db={db}>{children}</ServerSyncProvider>
+      </GoalsWithBand>
+    </BandProvider>
+  );
+}
+
+/** Goals for every screen; a change also goes to the band (D-089). */
+function GoalsWithBand({ db, children }: { db: ReturnType<typeof useSQLiteContext>; children: ReactNode }) {
+  const band = useBand();
+  const sync = useRef(band.syncGoals);
+  useEffect(() => {
+    sync.current = band.syncGoals;
+  });
+  const onChange = useCallback(() => sync.current(), []);
+  return (
+    <GoalsProvider db={db} onChange={onChange}>
+      {children}
+    </GoalsProvider>
+  );
 }
 
 /** Shown instead of the signed-in screens if one of them throws (golden rule 10). */

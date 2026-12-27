@@ -16,6 +16,12 @@ Usage (from tools/fit3-pc):
     python fit3_pc_test.py                     # scan, connect, run everything
     python fit3_pc_test.py --address AA:BB:..  # connect to a known band
     python fit3_pc_test.py --pair              # ask Windows to pair first
+    python fit3_pc_test.py --settings          # Cycle 7: also test band settings, faces,
+                                               # goals and the find-my-band ring, then restore
+
+Cycle 7 additions ported from yuriyurin/Fit3-App Fit3SettingsCodec.kt and
+Fit3ActivityGoalCodec.kt, and GokulArumugam/Fit3Bridge WatchFaceCodec.swift
+(all GPL-3.0-only).
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ SERVICE_UUID = "00001a1a-0000-1000-8000-00805f9b34fb"
 NOTIFY_UUID = "797ae4e9-2e58-4fe8-b48d-b5c79599fb9b"
 WRITE_UUID = "63e30bad-4206-4596-839f-e47cbf7a4b5d"
 
-SVC_OOBE, SVC_HEALTH, SVC_SETTINGS = 1, 10, 11
+SVC_OOBE, SVC_CALL, SVC_FACE, SVC_HEALTH, SVC_SETTINGS = 1, 3, 6, 10, 11
 SVC_NAMES = {1: "OOBE", 3: "Call", 4: "Location", 5: "Weather", 6: "Face", 7: "Notif",
              8: "Calendar", 9: "Media", 10: "Health", 11: "Settings", 15: "Widgets",
              18: "QuickMsg", 19: "QuickPanel", 24: "Apps", 30: "OTA"}
@@ -400,8 +406,213 @@ def selftest() -> int:
     a = ld.accept(bytes([0x3F, 0]) + struct.pack("<I", 0) + b"abc")
     b = ld.accept(bytes([0x3F, 2]) + struct.pack("<I", 1) + b"def")
     check("large-data chunks join and ack 3E 09 count=2", a == (None, None) and b == (b"abcdef", bytes([62, 9, 2, 0, 0, 0])))
+    # Cycle 7 vectors (Fit3-App Fit3SettingsCodecTest / Fit3ActivityGoalCodecTest)
+    full = bytes([0x60, 0x16, 0, 0, 1, 0, 2, 0, 3, 1, 4, 1, 5, 1, 0, 6, 1, 0, 7, 10, 8, 1, 9, 0, 10, 1, 11, 0,
+                  12, 0, 13, 1, 14, 0x3C, 0, 15, 0x14, 0, 16, 0, 0, 17, 1, 0, 18, 0, 0, 19, 1, 20, 0, 21, 1])
+    fs = parse_full_settings(full)
+    check("full settings: brightness 10, timeout 60, double press 1, button right",
+          fs.get(7) == 10 and fs.get(14) == 60 and fs.get(17) == 1 and fs.get(21) == 1 and fs.get(9) == 0)
+    check("timeout 30 = 07 0e 1e 00", fixed_request(MSG_DISPLAY_LIST, short_param(P_TIMEOUT, 30)) == bytes([7, 0x0E, 0x1E, 0]))
+    check("right wrist = 0a 14 01", fixed_request(MSG_ORIENTATION, bool_param(P_WRIST, True)) == bytes([0x0A, 0x14, 1]))
+    check("sleep mode on = 4b 16 01 (response type)", fixed_response(MSG_SLEEP_MODE, bool_param(P_SLEEP_ON, True)) == bytes([0x4B, 0x16, 1]))
+    check("theatre off = 4d 1b 00", fixed_response(MSG_THEATRE_MODE, bool_param(P_THEATRE_ON, False)) == bytes([0x4D, 0x1B, 0]))
+    check("face select = 03 04 07 1d 02", face_select(7, 2) == bytes([3, 4, 7, 0x1D, 2]))
+    global GOAL_UUID
+    saved, GOAL_UUID = GOAL_UUID, bytes.fromhex("00112233445566778899aabbccddeeff")
+    t = EPOCH_1990_MS + 0x451EA77E * 1000
+    g = goals_request(10001, 6000, 90, 500, t, 10_800_000)
+    GOAL_UUID = saved
+    check("goals request matches Fit3-App vector (162 bytes)", len(g) == 162 and g[:44].hex().upper() ==
+          "8205E01127090075FFEEDDCCBBAA99887766554433221100057EA71E45067EA71E4517701700000380CBA400")
+    check("goal observations read back 6000/500/90", goal_observations(g) == [(9, 6000), (0x7C, 500), (0x7D, 90)])
     print("\nSELFTEST " + ("PASSED" if ok else "FAILED"))
     return 0 if ok else 1
+
+
+# ------------------------------------------------- Cycle 7: band settings (service 11)
+# Samsung SAMessageData header: bit 7 format (0 fixed), bit 6 type (0 request, 1 response), bits 0-5 id.
+
+MSG_VIBRATION, MSG_BRIGHTNESS, MSG_DISPLAY, MSG_DISPLAY_LIST, MSG_ADVANCED = 3, 5, 6, 7, 8
+MSG_ORIENTATION, MSG_SLEEP_MODE, MSG_THEATRE_MODE, MSG_FULL_SETTINGS = 10, 11, 13, 32
+P_VIBRATION, P_BRIGHTNESS, P_AUTO_BRIGHTNESS, P_AOD, P_RAISE_WAKE, P_TOUCH_WAKE = 2, 7, 8, 9, 10, 11
+P_TIMEOUT, P_DOUBLE_PRESS, P_SYNC_SLEEP, P_WRIST, P_BUTTON, P_SLEEP_ON, P_THEATRE_ON = 14, 17, 19, 20, 21, 22, 27
+FULL_SETTINGS_SHORT = {5, 6, 14, 15, 16, 17, 18}
+SETTING_NAMES = {P_VIBRATION: "vibration", P_BRIGHTNESS: "brightness", P_AUTO_BRIGHTNESS: "autoBrightness",
+                 P_AOD: "alwaysOn", P_RAISE_WAKE: "raiseToWake", P_TOUCH_WAKE: "touchToWake", 12: "autoMedia",
+                 P_TIMEOUT: "timeoutS", 15: "showLastApp", 16: "disconnectAlert", P_DOUBLE_PRESS: "doublePress",
+                 18: "statusIndicator", P_SYNC_SLEEP: "syncSleepMode", P_WRIST: "rightWrist", P_BUTTON: "buttonRight"}
+
+
+def fixed_request(mid: int, *params: bytes) -> bytes:
+    return bytes([mid & 0x3F]) + b"".join(params)
+
+
+def fixed_response(mid: int, *params: bytes) -> bytes:
+    return bytes([0x40 | (mid & 0x3F)]) + b"".join(params)
+
+
+def byte_param(pid: int, v: int) -> bytes:
+    return bytes([pid, v])
+
+
+def bool_param(pid: int, on: bool) -> bytes:
+    return byte_param(pid, 1 if on else 0)
+
+
+def parse_full_settings(msg: bytes) -> dict[int, int]:
+    """Reply 0x60: count, then id/value pairs; ids in FULL_SETTINGS_SHORT are 2-byte little-endian."""
+    if len(msg) < 2 or msg[0] != 0x60 or not 1 <= msg[1] <= 64:
+        return {}
+    out, i = {}, 2
+    for _ in range(msg[1]):
+        if i >= len(msg):
+            break
+        pid = msg[i]
+        i += 1
+        if pid in FULL_SETTINGS_SHORT:
+            if i + 2 > len(msg):
+                break
+            out[pid] = msg[i] | (msg[i + 1] << 8)
+            i += 2
+        else:
+            if i >= len(msg):
+                break
+            out[pid] = msg[i]
+            i += 1
+    return out
+
+
+def byte_params(msg: bytes, wanted: set[int]) -> dict[int, int]:
+    out, i = {}, 1
+    while i + 1 < len(msg):
+        if msg[i] in wanted:
+            out[msg[i]] = msg[i + 1]
+            i += 2
+        else:
+            i += 1
+    return out
+
+
+def describe_settings(p: dict[int, int]) -> str:
+    return ", ".join(f"{SETTING_NAMES.get(k, k)}={v}" for k, v in sorted(p.items()))
+
+
+# Watch faces (service 6): 00 all info, 01 installed list, 02 current, 03 04 <id> 1d <style> select.
+FACES_ALL, FACES_INSTALLED, FACE_CURRENT = b"\x00", b"\x01", b"\x02"
+
+
+def face_select(wire_id: int, style: int) -> bytes:
+    return bytes([0x03, 0x04, wire_id, 0x1D, style])
+
+
+def parse_face_entries(m: bytes, start: int, count: int):
+    off, out = start, []
+    for _ in range(min(count, 100)):
+        if off + 2 > len(m) or m[off] != 24:
+            return None
+        nfields = m[off + 1]
+        off += 2
+        face = {"id": None, "style": None, "name": None, "current": False}
+        for _ in range(nfields):
+            if off + 2 > len(m):
+                return None
+            field, value = m[off], m[off + 1]
+            off += 2
+            if field in (5, 6, 7, 17, 19):
+                if field == 6:
+                    face["name"] = m[off:off + value].decode("utf-8", "replace").strip("\0 ") or None
+                off += value
+            elif field == 4:
+                face["id"] = value
+            elif field in (8, 29):
+                face["style"] = value
+            elif field == 11:
+                face["current"] = value == 1
+        out.append(face)
+    return out
+
+
+def parse_faces(m: bytes):
+    if len(m) >= 9 and m[0] == 0xC0 and m[1] == 0 and m[3] == 1 and m[5] == 2 and m[7] == 3:
+        return parse_face_entries(m, 9, m[8])
+    if len(m) >= 3 and m[0] & 0x7F == 0x41 and m[1] == 3:
+        return parse_face_entries(m, 3, m[2])
+    return None
+
+
+# Goals (health service 10, SYNC_DATA from the phone). Ranges from AZA3.
+GOAL_UUID = bytes.fromhex("6d7974726b2d676f616c2d7063303031")  # fixed id for this PC tool
+
+
+def goals_request(seq: int, steps: int, minutes: int, calories: int, updated_ms: int, offset_ms: int) -> bytes:
+    assert 1000 <= steps <= 50_000 and 30 <= minutes <= 360 and 100 <= calories <= 5000
+    t = (updated_ms - EPOCH_1990_MS) // 1000
+    uid = GOAL_UUID[::-1]
+    f = lambda tag, v: int_param(tag, v)  # noqa: E731
+
+    def common(kind: int, start_tag: int) -> bytes:
+        return bytes([kind, 0, 0x75]) + uid + f(5, t) + f(start_tag, t)
+
+    return (bytes([0x82, 5, 0xE0]) + le16(seq)
+            + common(9, 6) + f(0x17, steps) + f(3, offset_ms)
+            + common(0x7C, 1) + f(3, offset_ms) + f(0x2B, calories)
+            + common(0x7D, 1) + f(3, offset_ms) + f(0x2B, minutes)
+            + common(0xA2, 6) + f(3, offset_ms)
+            + bytes([0x10, 0, 0x11, 0, 0x12, 0]))
+
+
+def goals_result(msg: bytes, seq: int):
+    if len(msg) < 9 or msg[2] != 0xE0 or (msg[3] | msg[4] << 8) != seq or msg[5:8] != bytes([4, 2, 1]):
+        return None
+    if msg[0] in (0x42, 0xC2):
+        return msg[8] == 1
+    return None
+
+
+def goal_observations(msg: bytes) -> list[tuple[int, int]]:
+    """(type, value) for goal datasets 9 steps / 0x7C calories / 0x7D minutes in a band SYNC_DATA."""
+    if len(msg) < 6 or msg[0] not in (0x82, 0x42) or msg[2] != 0xE0:
+        return []
+    widths = {9: {0x75: 16, 5: 4, 6: 4, 0x17: 4, 3: 4},
+              0xA2: {0x75: 16, 5: 4, 6: 4, 3: 4, 0x10: 1, 0x11: 1, 0x12: 1}}
+    other = {0x75: 16, 5: 4, 1: 4, 3: 4, 0x2B: 4}
+    pos, out = 5, []
+    for _ in range(max(0, min(msg[1], 32) - 1)):
+        if pos >= len(msg):
+            return out
+        kind = msg[pos]
+        pos += 1
+        if kind not in (9, 0x7C, 0x7D, 0xA2):
+            return out
+        w = widths.get(kind, other)
+        more = 1
+        while more == 1:
+            if pos >= len(msg):
+                return out
+            more = msg[pos]
+            pos += 1
+            fields = {}
+            for _ in range(len(w)):
+                if pos >= len(msg) or msg[pos] not in w:
+                    return out
+                tag = msg[pos]
+                width = w[tag]
+                fields[tag] = msg[pos + 1:pos + 1 + width]
+                pos += 1 + width
+            if kind != 0xA2:
+                raw = fields[0x17 if kind == 9 else 0x2B]
+                out.append((kind, struct.unpack("<i", raw)[0]))
+    return out
+
+
+# Find my band (D-078): ring like a call, then end it. Layout from our mobile/src/band/protocol/alerts.ts.
+CALL_AGENT = b"com.samsung.android.providers.sacall.SACallHandlerService"
+
+
+def call_contact(name: str, millis: int) -> bytes:
+    n = name.encode("utf-8")[:127]
+    return (bytes([0x82, 7, 0, 1, 7]) + struct.pack("<I", 1) + bytes([5, len(CALL_AGENT)]) + CALL_AGENT
+            + bytes([6]) + struct.pack("<Q", millis) + bytes([4, len(n)]) + n + bytes([3, 0, 9, 0]))
 
 
 # ------------------------------------------------------------- live session
@@ -419,6 +630,8 @@ class Session:
         self.with_response = True
         self.summary: dict = {}
         self.health_seq = int(time.time()) & 0x7FFF or 1
+        self.test_settings = False
+        self.goal_targets = (10_000, 30, 500)
 
     def note(self, line: str) -> None:
         stamp = dt.datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -499,6 +712,10 @@ class Session:
             if len(msg) >= 5 and msg[2] == 0xE0:
                 await self.send(SVC_HEALTH, bytes([0x42, 0x02, 0xE0, msg[3], msg[4], 4, 2, 1, 1]), "sync-ack")
             self.summary.setdefault("sync_data_types", []).append(msg[5] if len(msg) > 5 else None)
+            obs = goal_observations(msg)
+            if obs:
+                self.summary.setdefault("goal_observations", []).extend(obs)
+                self.note(f"   GOALS seen: {obs}")
             steps = parse_pedometer(msg)
             if steps:
                 total = sum(r[1] for r in steps)
@@ -545,13 +762,168 @@ class Session:
         self.summary["battery"] = parse_battery(bat) if bat else None
         self.note(f"   Battery: {self.summary['battery']}")
 
+        if self.test_settings:
+            self.note("===== Cycle 7: settings test (everything is put back at the end) =====")
+            await self.run_settings()
+            await self.run_faces()
+
         # Health
         await self.send(SVC_HEALTH, HEALTH_PROBE, "health-probe")
         await self.wait_for(SVC_HEALTH, lambda m: False, 8)  # let capability requests arrive
         self.health_seq = (self.health_seq % 0xFFFF) + 1
         await self.send(SVC_HEALTH, request_data(self.health_seq, int(time.time() * 1000)), f"request-data seq={self.health_seq}")
         self.note("Listening for health data for 60 s (keep the band close)…")
-        await self.wait_for(SVC_HEALTH, lambda m: False, 60)
+        await self.wait_for(SVC_HEALTH, lambda m: False, 30 if self.test_settings else 60)
+        if self.test_settings:
+            await self.run_goals()
+            await self.run_find_band()
+
+    # ------------------------------------------------ Cycle 7 live settings test
+    async def settings_request(self, mid: int, label: str, *params: bytes, timeout: float = 6):
+        await self.send(SVC_SETTINGS, fixed_request(mid, *params), label)
+        return await self.wait_for(SVC_SETTINGS, lambda m: m[:1] == bytes([0x40 | mid]), timeout)
+
+    async def read_full(self, label: str = "full-settings") -> dict[int, int]:
+        r = await self.settings_request(MSG_FULL_SETTINGS, label)
+        p = parse_full_settings(r) if r else {}
+        self.note(f"   SETTINGS: {describe_settings(p) if p else 'no reply'}")
+        return p
+
+    def result(self, name: str, ok, detail: str = "") -> None:
+        self.summary.setdefault("settings_results", {})[name] = ok
+        self.note(f"   [{'OK ' if ok else 'BAD' if ok is False else '?? '}] {name} {detail}")
+
+    async def pause(self, text: str, seconds: float) -> None:
+        self.note(f">>> LOOK AT THE BAND: {text} ({seconds:.0f} s)")
+        await self.wait_for(SVC_SETTINGS, lambda m: False, seconds)
+
+    async def run_settings(self) -> None:
+        before = await self.read_full()
+        self.summary["settings_before"] = {SETTING_NAMES.get(k, k): v for k, v in before.items()}
+        if not before:
+            self.result("read all settings", False)
+            return
+        self.result("read all settings", True)
+
+        # Brightness: set to 3 (or 8 if already 3), read back, restore.
+        b0 = before.get(P_BRIGHTNESS, 7)
+        b1 = 8 if b0 == 3 else 3
+        r = await self.settings_request(MSG_BRIGHTNESS, f"brightness={b1}", byte_param(P_BRIGHTNESS, b1))
+        await self.pause(f"brightness should change to level {b1}", 4)
+        r = await self.settings_request(MSG_BRIGHTNESS, "brightness?")
+        got = byte_params(r, {P_BRIGHTNESS}).get(P_BRIGHTNESS) if r else None
+        self.result("brightness", got == b1, f"set {b1}, read {got}")
+        await self.settings_request(MSG_BRIGHTNESS, f"brightness={b0} (restore)", byte_param(P_BRIGHTNESS, b0))
+
+        # Display toggles (msg 6): flip each, read back, restore.
+        for pid, label in ((P_AOD, "always-on display"), (P_RAISE_WAKE, "raise to wake"),
+                           (P_TOUCH_WAKE, "touch to wake"), (P_AUTO_BRIGHTNESS, "auto brightness")):
+            v0 = before.get(pid)
+            if v0 is None:
+                self.result(label, None, "not in full settings")
+                continue
+            await self.settings_request(MSG_DISPLAY, f"{label}={1 - v0}", bool_param(pid, not v0))
+            if pid == P_AOD:
+                await self.pause(f"always-on display turned {'ON' if not v0 else 'OFF'} (lower the wrist)", 6)
+            r = await self.settings_request(MSG_DISPLAY, f"display? ({label})")
+            got = byte_params(r, {pid}).get(pid) if r else None
+            self.result(label, got == 1 - v0, f"set {1 - v0}, read {got}")
+            await self.settings_request(MSG_DISPLAY, f"{label}={v0} (restore)", bool_param(pid, bool(v0)))
+
+        # Screen timeout (msg 7, 2-byte setter, 1-byte reply).
+        t0 = before.get(P_TIMEOUT, 15)
+        t1 = 7 if t0 != 7 else 10
+        await self.settings_request(MSG_DISPLAY_LIST, f"timeout={t1}s", short_param(P_TIMEOUT, t1))
+        r = await self.settings_request(MSG_DISPLAY_LIST, "timeout?")
+        got = byte_params(r, {P_TIMEOUT}).get(P_TIMEOUT) if r else None
+        self.result("screen timeout", got == t1, f"set {t1}s, read {got} (band had {t0}s)")
+        await self.settings_request(MSG_DISPLAY_LIST, f"timeout={t0}s (restore)", short_param(P_TIMEOUT, t0))
+
+        # Vibration strength (msg 3).
+        v0 = before.get(P_VIBRATION, 0)
+        await self.settings_request(MSG_VIBRATION, f"vibration={1 - v0}", bool_param(P_VIBRATION, not v0))
+        r = await self.settings_request(MSG_VIBRATION, "vibration?")
+        got = byte_params(r, {P_VIBRATION}).get(P_VIBRATION) if r else None
+        self.result("vibration strength", got == 1 - v0, f"set {1 - v0}, read {got}")
+        await self.settings_request(MSG_VIBRATION, f"vibration={v0} (restore)", bool_param(P_VIBRATION, bool(v0)))
+
+        # Double press: read only (action ids are learned from the reply, not guessed).
+        r = await self.settings_request(MSG_ADVANCED, "advanced?")
+        self.result("double-press read", r is not None, f"reply {r.hex() if r else None}")
+
+        # Wrist and button side (msg 10): flip, check with full settings, restore.
+        for pid, label in ((P_WRIST, "wrist side"), (P_BUTTON, "button side")):
+            v0 = before.get(pid)
+            if v0 is None:
+                self.result(label, None, "not in full settings")
+                continue
+            await self.settings_request(MSG_ORIENTATION, f"{label}={1 - v0}", bool_param(pid, not v0))
+            got = (await self.read_full(f"full-settings ({label})")).get(pid)
+            self.result(label, got == 1 - v0, f"set {1 - v0}, read {got}")
+            await self.settings_request(MSG_ORIENTATION, f"{label}={v0} (restore)", bool_param(pid, bool(v0)))
+
+        # Sleep and theatre mode: sent as responses; check with the mode request.
+        for mid, pid, label in ((MSG_SLEEP_MODE, P_SLEEP_ON, "sleep mode"), (MSG_THEATRE_MODE, P_THEATRE_ON, "theatre mode")):
+            r = await self.settings_request(mid, f"{label}?")
+            v0 = byte_params(r, {pid}).get(pid) if r else None
+            await self.send(SVC_SETTINGS, fixed_response(mid, bool_param(pid, True)), f"{label}=on")
+            await self.pause(f"{label} should be ON (icon on the band)", 5)
+            r = await self.settings_request(mid, f"{label}?")
+            got = byte_params(r, {pid}).get(pid) if r else None
+            self.result(label, got == 1, f"was {v0}, read {got} after ON")
+            await self.send(SVC_SETTINGS, fixed_response(mid, bool_param(pid, bool(v0))), f"{label}={v0 or 0} (restore)")
+
+        after = await self.read_full("full-settings (after restore)")
+        changed = {SETTING_NAMES.get(k, k): (before.get(k), v) for k, v in after.items() if before.get(k) != v}
+        self.result("everything restored", not changed, f"differences: {changed}" if changed else "")
+
+    async def run_faces(self) -> None:
+        await self.send(SVC_FACE, FACES_ALL, "faces-all")
+        r = await self.wait_for(SVC_FACE, lambda m: m[:1] in (b"\xc0", b"\x40", b"\xc1", b"\x41"), 8)
+        faces = parse_faces(r) if r else None
+        if not faces:
+            await self.send(SVC_FACE, FACES_INSTALLED, "faces-installed")
+            r = await self.wait_for(SVC_FACE, lambda m: m[:1] in (b"\x41", b"\xc1"), 8)
+            faces = parse_faces(r) if r else None
+        self.summary["faces"] = faces
+        self.result("list watch faces", bool(faces), f"{len(faces or [])} faces: {faces}")
+        if not faces:
+            return
+        cur = next((f for f in faces if f["current"]), None)
+        other = next((f for f in faces if not f["current"] and f["id"] and f["style"] is not None), None)
+        if not cur or not other:
+            self.result("switch watch face", None, "need a current face and one other")
+            return
+        await self.send(SVC_FACE, face_select(other["id"], other["style"]), f"face={other['id']}")
+        r = await self.wait_for(SVC_FACE, lambda m: m[:1] == b"\x43", 8)
+        await self.pause(f"watch face should switch to {other['name'] or other['id']}", 6)
+        self.result("switch watch face", r is not None and r[2] == other["id"], f"reply {r.hex() if r else None}")
+        await self.send(SVC_FACE, face_select(cur["id"], cur["style"]), f"face={cur['id']} (restore)")
+        await self.wait_for(SVC_FACE, lambda m: m[:1] == b"\x43", 8)
+
+    async def run_goals(self) -> None:
+        seen = dict(self.summary.get("goal_observations", []))
+        self.note(f"   Band goals seen in its health data: {seen or 'none'}")
+        steps, minutes, calories = self.goal_targets
+        cal = seen.get(0x7C, calories)
+        self.health_seq = (self.health_seq % 0xFFFF) + 1
+        seq = self.health_seq
+        now = time.time()
+        off_ms = time.localtime(now).tm_gmtoff * 1000
+        await self.send(SVC_HEALTH, goals_request(seq, steps, minutes, cal, int(now * 1000), off_ms),
+                        f"goals steps={steps} minutes={minutes} calories={cal}")
+        r = await self.wait_for(SVC_HEALTH, lambda m: goals_result(m, seq) is not None, 10)
+        ok = goals_result(r, seq) if r else None
+        await self.pause(f"band's daily goals should now be {steps} steps / {minutes} active min", 4)
+        self.result("set goals", ok, f"reply {r.hex() if r else None}")
+
+    async def run_find_band(self) -> None:
+        await self.send(SVC_CALL, bytes([0x08, 1]), "call-enable")
+        await self.send(SVC_CALL, call_contact("Find my band", int(time.time() * 1000)), "find-band contact")
+        await self.send(SVC_CALL, bytes([0x03, 1]), "ring")
+        await self.pause("band should RING as an incoming call 'Find my band'", 10)
+        await self.send(SVC_CALL, bytes([0x03, 0]), "ring stop")
+        self.result("find my band ring", None, "owner confirms whether it rang and stopped")
 
 
 async def main_live(args) -> int:
@@ -589,6 +961,7 @@ async def main_live(args) -> int:
 
     async with BleakClient(address, timeout=30) as client:
         session = Session(client, log_path)
+        session.test_settings = args.settings
         session.note(f"Connected to {address}; ATT MTU {getattr(client, 'mtu_size', '?')}")
         if args.pair:
             try:
@@ -619,6 +992,8 @@ async def main_live(args) -> int:
         print(f"Health protocol:  {summary.get('health_protocol')}")
         print(f"Health data sent: {'yes' if summary.get('sync_data_types') else 'NO'} types={summary.get('sync_data_types')}")
         print(f"Steps in records: {steps if summary.get('step_records') else 'none received'}")
+        for name, ok in summary.get("settings_results", {}).items():
+            print(f"  {name:<22} {'OK' if ok else 'FAILED' if ok is False else 'check on band'}")
         print(f"Full log:         {log_path}")
         session.note("RESULT " + json.dumps(summary, default=str))
     return 0
@@ -629,6 +1004,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="run offline checks and exit")
     ap.add_argument("--address", help="Bluetooth address of the band (skip scanning)")
     ap.add_argument("--pair", action="store_true", help="ask Windows to pair before talking")
+    ap.add_argument("--settings", action="store_true", help="Cycle 7: test settings, faces, goals, find band")
     args = ap.parse_args()
     if args.selftest:
         return selftest()

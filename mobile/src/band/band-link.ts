@@ -12,6 +12,11 @@ import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { BandApp } from './protocol/alerts';
 import { type BandEvent, BandSession, type OutgoingNotification, type Output, type SetupStage } from './protocol/session';
+import { type BandSettings, type SettingChange } from './protocol/settings';
+import { type WatchFace } from './protocol/faces';
+import { runSettingsTest } from './settings-test';
+import { alertDecision, type AlertPrefs, type AlertSource, DEFAULT_ALERT_PREFS, loadAlertPrefs, saveAlertPrefs } from './alert-filter';
+import { GOALS, loadGoals } from '../health/goals';
 import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
@@ -38,6 +43,12 @@ export type BandLinkState = {
   savedVersion: number;
   remembered: RememberedBand | null;
   log: LogLine[];
+  /** Cycle 7: what the band last reported (empty until its reply). */
+  bandSettings: BandSettings;
+  faces: WatchFace[] | null;
+  findingBand: boolean;
+  settingsTestRunning: boolean;
+  alertPrefs: AlertPrefs;
 };
 
 const MAX_LOG = 300;
@@ -58,6 +69,11 @@ const initial = (available: boolean): BandLinkState => ({
   savedVersion: 0,
   remembered: null,
   log: [],
+  bandSettings: {},
+  faces: null,
+  findingBand: false,
+  settingsTestRunning: false,
+  alertPrefs: DEFAULT_ALERT_PREFS,
 });
 
 const clock = {
@@ -104,10 +120,24 @@ export function useBandLink(db: HealthDb | null = null) {
   /** When the last health sync happened (any trigger), for background sync (D-065). */
   const lastHealthSync = useRef(0);
   const healthReadyRef = useRef(false);
+  /** Band events awaited by the Settings test (Cycle 7). */
+  const waiters = useRef(new Set<(e: BandEvent) => boolean>());
+  const findTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Forget what we knew about a band (its settings, faces, which goals it has): a new band starts fresh. */
+  const clearBandData = useCallback(async () => {
+    setState((st) => ({ ...st, bandSettings: {}, faces: null }));
+    if (!db) return;
+    await Promise.all([setSetting(db, 'band.settings', null), setSetting(db, 'band.faces', null), setSetting(db, 'goals.bandSent', null)]);
+  }, [db]);
+  /** Goals waiting for the band's answer, as "steps/minutes" (D-080). */
+  const goalsInFlight = useRef<string | null>(null);
+  const syncGoalsRef = useRef<() => void>(() => {});
 
   useEffect(() => () => flushActivity(), [flushActivity]);
 
   const patch = useCallback((p: Partial<BandLinkState>) => setState((s) => ({ ...s, ...p })), []);
+  /** Stable (BUG-008): server sync depends on it and must not re-run on every render. */
+  const dataChanged = useCallback(() => setState((st) => ({ ...st, savedVersion: st.savedVersion + 1 })), []);
 
   // The protocol log lives in a ref; screen state gets a copy only while someone watches it
   // (the Band tab), so other screens don't re-render for every message (golden rule 10).
@@ -152,6 +182,7 @@ export function useBandLink(db: HealthDb | null = null) {
 
   const handleEvent = useCallback(
     (e: BandEvent) => {
+      for (const w of [...waiters.current]) if (w(e)) waiters.current.delete(w);
       switch (e.type) {
         case 'log':
           addLog(logLine(e));
@@ -187,6 +218,7 @@ export function useBandLink(db: HealthDb | null = null) {
           lastHealthSync.current = Date.now(); // the session requests data right after this
           patch({ healthReady: true });
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
+          syncGoalsRef.current(); // goals changed while the band was away go out now (D-080)
           break;
         case 'health-request-accepted':
           addLog(`band accepted health request #${e.sequence}`);
@@ -214,6 +246,33 @@ export function useBandLink(db: HealthDb | null = null) {
             .catch((err: unknown) => addLog(`save failed, band will resend: ${String(err)}`));
           break;
         }
+        case 'settings':
+          patch({ bandSettings: e.settings });
+          // Remembered so the Band settings page can show them while disconnected (D-090).
+          if (db) setSetting(db, 'band.settings', JSON.stringify(e.settings)).catch(() => {});
+          break;
+        case 'faces':
+          patch({ faces: e.faces });
+          if (db) setSetting(db, 'band.faces', JSON.stringify(e.faces)).catch(() => {});
+          break;
+        case 'face-selected':
+          addLog(`watch face ${e.changed ? 'changed to' : 'is'} #${e.wireId}`);
+          setState((st) => ({ ...st, faces: st.faces?.map((f) => ({ ...f, current: f.wireId === e.wireId })) ?? null }));
+          break;
+        case 'goals-result': {
+          addLog(`band ${e.accepted ? 'accepted' : 'refused'} the goals`);
+          const sent = goalsInFlight.current;
+          goalsInFlight.current = null;
+          // Then send again if the goals changed while the band was answering.
+          if (e.accepted && sent && db)
+            setSetting(db, 'goals.bandSent', sent)
+              .then(() => syncGoalsRef.current())
+              .catch(() => {});
+          break;
+        }
+        case 'band-goals':
+          addLog(`band goals: ${JSON.stringify(e.goals)}`);
+          break;
         case 'notification-ack':
           addLog(`band ${e.accepted ? 'showed' : 'refused'} notification #${e.seq}`);
           break;
@@ -256,12 +315,17 @@ export function useBandLink(db: HealthDb | null = null) {
           addLog(`ready (max write ${c.maxWriteWithResponse} B)`);
           const band = target.current;
           if (band && db) {
-            Promise.all([setSetting(db, 'band.id', band.id), setSetting(db, 'band.name', band.name)])
+            getSetting(db, 'band.id')
+              .then((old) => (old && old !== band.id ? clearBandData() : undefined))
+              .then(() => Promise.all([setSetting(db, 'band.id', band.id), setSetting(db, 'band.name', band.name)]))
               .then(() => patch({ remembered: band }))
               .catch((err: unknown) => addLog(`couldn't remember the band: ${String(err)}`));
           }
         } else if (c.state === 'disconnected' || c.state === 'failed') {
           session.current = null;
+          if (findTimer.current) clearTimeout(findTimer.current);
+          goalsInFlight.current = null; // the next connection sends them again if needed
+          setState((st) => ({ ...st, findingBand: false }));
           healthReadyRef.current = false;
           patch({ connection: c.state, message, setup: null, healthReady: false });
         } else if (c.state === 'write-error') {
@@ -290,12 +354,14 @@ export function useBandLink(db: HealthDb | null = null) {
     ];
     ble.bluetoothState().then((bluetooth) => patch({ bluetooth })).catch(() => {});
     return () => subs.forEach((sub) => sub.remove());
-  }, [addLog, apply, patch, db, countMessage]);
+  }, [addLog, apply, patch, db, countMessage, clearBandData]);
 
   // Alerts (Cycle 5): calls from CallKit and "Send to band" Shortcuts requests go to the band.
   // Shortcuts requests that arrive while the band isn't connected wait here (2 min, like the
   // session's own queue) and are sent once the band is ready (BUG-007).
   const waitingShortcuts = useRef<{ at: number; r: ShortcutRequest }[]>([]);
+  /** Alert switches and quiet hours (D-081, D-092 to D-094). */
+  const alertPrefs = useRef<AlertPrefs>(DEFAULT_ALERT_PREFS);
   const sendShortcuts = useCallback(() => {
     const s = session.current;
     if (!s) return;
@@ -303,7 +369,13 @@ export function useBandLink(db: HealthDb | null = null) {
     const fresh = waitingShortcuts.current.filter((w) => now - w.at <= 2 * 60_000);
     waitingShortcuts.current = [];
     for (const { r } of fresh) {
-      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
+      const source: AlertSource = r.app && Object.prototype.hasOwnProperty.call(BandApp, r.app) ? r.app : 'messages';
+      const decision = alertDecision(source, alertPrefs.current, new Date(), callAlertsRef.current);
+      if (!decision.send) {
+        addLog(`shortcut not sent (${decision.reason})`);
+        continue;
+      }
+      const kind = BandApp[source];
       addLog(`shortcut → band: ${kind.appName}`);
       apply(s.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
     }
@@ -439,14 +511,135 @@ export function useBandLink(db: HealthDb | null = null) {
     return () => sub.remove();
   }, [flushActivity]);
 
+  useEffect(() => {
+    if (!db) return;
+    loadAlertPrefs(db)
+      .then((p) => {
+        alertPrefs.current = p;
+        setState((st) => ({ ...st, alertPrefs: p }));
+      })
+      .catch(() => {});
+  }, [db]);
+
+  // The band's last settings and faces, for the Band settings page while disconnected (D-090).
+  useEffect(() => {
+    if (!db) return;
+    Promise.all([getSetting(db, 'band.settings'), getSetting(db, 'band.faces')])
+      .then(([settings, faces]) => {
+        const parsed: Partial<BandLinkState> = {};
+        if (settings) parsed.bandSettings = JSON.parse(settings) as BandSettings;
+        if (faces) parsed.faces = JSON.parse(faces) as WatchFace[];
+        // Live values from a connection that's already running win over the remembered ones.
+        setState((st) => ({ ...st, ...parsed, ...(Object.keys(st.bandSettings).length ? { bandSettings: st.bandSettings } : {}), ...(st.faces ? { faces: st.faces } : {}) }));
+      })
+      .catch(() => {});
+  }, [db]);
+
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;
     if (!s) return addLog('not connected');
     apply(fn(s));
   };
 
+  /** Resolve with the first matching band event, or null after `ms` (Settings test). */
+  const waitFor = <T extends BandEvent['type']>(type: T, ms: number, match?: (e: Extract<BandEvent, { type: T }>) => boolean) =>
+    new Promise<Extract<BandEvent, { type: T }> | null>((resolve) => {
+      const w = (e: BandEvent) => {
+        if (e.type !== type || (match && !match(e as Extract<BandEvent, { type: T }>))) return false;
+        clearTimeout(timer);
+        resolve(e as Extract<BandEvent, { type: T }>);
+        return true;
+      };
+      const timer = setTimeout(() => {
+        waiters.current.delete(w);
+        resolve(null);
+      }, ms);
+      waiters.current.add(w);
+    });
+
+  /** A stable id for this phone's goal records on the band (D-080). */
+  const goalsUuid = async (): Promise<string> => {
+    const saved = db ? await getSetting(db, 'goals.uuid') : null;
+    if (saved) return saved;
+    const h = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20)}`;
+    if (db) await setSetting(db, 'goals.uuid', id);
+    return id;
+  };
+
+  /** Send the app's step and active-minute goals if the band doesn't have them yet (D-080, D-089). */
+  const syncGoals = async () => {
+    const s = session.current;
+    if (!db || !s || !healthReadyRef.current || goalsInFlight.current) return;
+    try {
+      const goals = await loadGoals(db);
+      const key = `${goals.steps}/${goals.activeMinutes}`;
+      if ((await getSetting(db, 'goals.bandSent')) === key) return;
+      const uuid = await goalsUuid();
+      if (s !== session.current) return;
+      goalsInFlight.current = key;
+      addLog(`sending goals to the band: ${goals.steps} steps, ${goals.activeMinutes} active min`);
+      apply(s.setGoals({ steps: goals.steps, activeMinutes: goals.activeMinutes }, uuid, Date.now()));
+      // No answer in 15 s: allow another try on the next change or connection.
+      setTimeout(() => {
+        if (goalsInFlight.current === key) {
+          goalsInFlight.current = null;
+          syncGoalsRef.current();
+        }
+      }, 15_000);
+    } catch (err) {
+      addLog(`goals not sent: ${String(err)}`);
+    }
+  };
+  useEffect(() => {
+    syncGoalsRef.current = () => {
+      syncGoals().catch(() => {});
+    };
+  });
+
+  const stopFindBand = () => {
+    if (findTimer.current) clearTimeout(findTimer.current);
+    findTimer.current = null;
+    patch({ findingBand: false });
+    if (session.current) apply(session.current.stopFindBand());
+  };
+
   return {
     state,
+    // ------------------------------------------------ band settings (Cycle 7)
+    readBandSettings: () => run((s) => s.requestSettings()),
+    /** Goals changed in Settings: send them now if the band is connected, else at the next connection. */
+    syncGoals: () => syncGoalsRef.current(),
+    changeSetting: (c: SettingChange) => run((s) => s.changeSetting(c)),
+    loadFaces: () => run((s) => s.requestFaces()),
+    selectFace: (f: WatchFace) => run((s) => s.selectFace(f)),
+    /** Ring the band like a call (D-078); stops by itself after 30 s. */
+    findBand: () => {
+      if (!session.current) return addLog('find my band: band not connected');
+      patch({ findingBand: true });
+      apply(session.current.findBand());
+      if (findTimer.current) clearTimeout(findTimer.current);
+      findTimer.current = setTimeout(stopFindBand, 30_000);
+    },
+    stopFindBand,
+    /** Band lab: change, read back and restore every setting; results in the protocol log (D-084). */
+    runSettingsTest: async () => {
+      if (!session.current) return addLog('settings test: band not connected');
+      if (state.settingsTestRunning) return;
+      patch({ settingsTestRunning: true });
+      try {
+        const uuid = await goalsUuid();
+        const goals = db ? await loadGoals(db) : GOALS;
+        await runSettingsTest(
+          { run, waitFor, log: addLog, pause: (ms) => new Promise((r) => setTimeout(r, ms)) },
+          { goals: { steps: goals.steps, activeMinutes: goals.activeMinutes, uuid } },
+        );
+      } catch (err) {
+        addLog(`TEST stopped: ${String(err)}`);
+      } finally {
+        patch({ settingsTestRunning: false });
+      }
+    },
     scan: () => {
       patch({ devices: [], scanning: true, message: null });
       Fit3Ble?.startScan().catch((e) => addLog(`scan failed: ${String(e)}`));
@@ -470,6 +663,8 @@ export function useBandLink(db: HealthDb | null = null) {
       // Not connected, or stuck connecting: (re)issue the connect request.
       else if (state.remembered) connectTo(state.remembered);
     },
+    /** Data came from somewhere else (iPad download): screens reload like after a band save. */
+    dataChanged,
     /** Show a notification on the band (queued until the band is ready; dropped after 2 min). */
     notify: (n: OutgoingNotification) => {
       if (!session.current) return addLog('notification not sent: band not connected');
@@ -486,6 +681,12 @@ export function useBandLink(db: HealthDb | null = null) {
       if (session.current) apply(session.current.setCallAlerts(on));
       if (db) setSetting(db, 'alerts.calls', on ? '1' : '0').catch(() => {});
     },
+    /** Settings → Alerts on the band: per-source switches and quiet hours (D-094). */
+    setAlertPrefs: (p: AlertPrefs) => {
+      alertPrefs.current = p;
+      patch({ alertPrefs: p });
+      if (db) saveAlertPrefs(db, p).catch(() => {});
+    },
     setKeepAlive: (on: boolean) => {
       Fit3Ble?.setKeepAlive(on);
       if (db) setSetting(db, 'alerts.keepAlive', on ? '1' : '0').catch(() => {});
@@ -498,6 +699,7 @@ export function useBandLink(db: HealthDb | null = null) {
     forgetBand: async () => {
       target.current = null;
       if (db) await Promise.all([setSetting(db, 'band.id', null), setSetting(db, 'band.name', null)]);
+      await clearBandData();
       patch({ remembered: null });
       await Fit3Ble?.disconnect().catch(() => {});
     },

@@ -72,7 +72,7 @@ describe('BandSession: full conversation with a fake band', () => {
   it('after UserAgreement: reports setup, asks battery, probes health', () => {
     const out = feed(s, band.frames(1, Uint8Array.of(0x44)));
     expect(events(out, 'setup-complete')).toHaveLength(1);
-    expect(band.read(out)).toEqual(['settings:02', 'health:34', 'notifications:0d', 'call:0801']);
+    expect(band.read(out)).toEqual(['settings:02', 'health:34', 'notifications:0d', 'call:0801', 'settings:20']);
     expect(s.setupStage).toBe('ready');
   });
 
@@ -286,5 +286,97 @@ describe('BandSession: notification text stays out of the log', () => {
     const logs = events(out, 'log') as Extract<BandEvent, { type: 'log' }>[];
     expect(logs[0].hex).toMatch(/^800a…\(\d+ B, text hidden\)$/);
     expect(logs[0].hex).not.toContain(Buffer.from('Secret').toString('hex'));
+  });
+});
+
+describe('BandSession: band settings, watch faces, goals, find my band (Cycle 7)', () => {
+  it('reads all settings after setup and reports them', () => {
+    const { band, s } = readySession();
+    const reply = Uint8Array.of(0x60, 0x03, 7, 6, 9, 1, 14, 15, 0);
+    const out = feed(s, band.frames(Service.settings, reply));
+    expect(events(out, 'settings')).toEqual([{ type: 'settings', settings: { brightness: 6, alwaysOn: true, timeoutSeconds: 15 } }]);
+    expect(s.bandSettings.brightness).toBe(6);
+  });
+
+  it('changes a setting, then asks for it back, and merges the reply', () => {
+    const { band, s } = readySession();
+    expect(band.read(s.changeSetting({ key: 'alwaysOn', value: false }))).toEqual(['settings:060900', 'settings:20']);
+    expect(band.read(s.changeSetting({ key: 'sleepMode', value: true }))).toEqual(['settings:4b1601']); // no read-back
+    feed(s, band.frames(Service.settings, Uint8Array.of(0x60, 0x01, 7, 6)));
+    const out = feed(s, band.frames(Service.settings, Uint8Array.of(0x46, 9, 0)));
+    expect(events(out, 'settings')).toEqual([{ type: 'settings', settings: { brightness: 6, alwaysOn: false } }]);
+  });
+
+  it('refuses a bad value without sending anything', () => {
+    const { band, s } = readySession();
+    const out = s.changeSetting({ key: 'brightness', value: 12 });
+    expect(band.read(out)).toEqual([]);
+    expect(events(out, 'error')).toHaveLength(1);
+  });
+
+  it('keeps battery replies separate from settings', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.settings, fromHex('42055f0600')));
+    expect(events(out, 'battery')).toHaveLength(1);
+    expect(events(out, 'settings')).toHaveLength(0);
+  });
+
+  it('lists faces, selects one and reports the switch', () => {
+    const { band, s } = readySession();
+    expect(band.read(s.requestFaces())).toEqual(['watchFace:00']);
+    let out = feed(s, band.frames(Service.watchFace, fromHex('410301180204161d03')));
+    expect(events(out, 'faces')).toEqual([{ type: 'faces', faces: [{ id: 22, wireId: 22, style: 3, name: null, current: false }] }]);
+    expect(band.read(s.selectFace({ wireId: 22, style: 3 }))).toEqual(['watchFace:0304161d03']);
+    out = feed(s, band.frames(Service.watchFace, fromHex('4304161d03')));
+    expect(events(out, 'face-selected')).toEqual([{ type: 'face-selected', wireId: 22, changed: true }]);
+  });
+
+  it('asks for the installed list once if the all-faces reply is not understood', () => {
+    const { band, s } = readySession();
+    s.requestFaces();
+    const out = feed(s, band.frames(Service.watchFace, Uint8Array.of(0xc0, 0x01)));
+    expect(band.read(out)).toEqual(['watchFace:01']);
+    expect(band.read(feed(s, band.frames(Service.watchFace, Uint8Array.of(0xc0, 0x01))))).toEqual([]);
+  });
+
+  it('sends goals with the band\'s own calories and reads the result', () => {
+    const { band, s } = readySession();
+    const uuid = '00112233-4455-6677-8899-aabbccddeeff';
+    const sent = band.read(s.setGoals({ steps: 10_000, activeMinutes: 30 }, uuid, clock.nowMs()));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].startsWith('health:8205e0')).toBe(true);
+    const seq = sent[0].slice('health:8205e0'.length, 'health:8205e0'.length + 4);
+    // 10,000 steps = 10 27 00 00 after tag 0x17; calories default 500 = f4 01 00 00 after tag 0x2b.
+    expect(sent[0]).toContain('1710270000');
+    expect(sent[0]).toContain('2bf4010000');
+    const out = feed(s, band.frames(Service.health, fromHex(`4202e0${seq}04020101`)));
+    expect(events(out, 'goals-result')).toEqual([{ type: 'goals-result', accepted: true }]);
+  });
+
+  it('waits for the health channel before sending goals', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock);
+    s.onNotification(band.handshake);
+    expect(band.read(s.setGoals({ steps: 8000, activeMinutes: 45 }, '00112233-4455-6677-8899-aabbccddeeff', clock.nowMs()))).toEqual([]);
+    feed(s, band.frames(1, new TextEncoder().encode('\x41\x01\x0cR390XXU0AZA3')));
+    feed(s, band.frames(1, fromHex('42010102')));
+    feed(s, band.frames(1, fromHex('43015f02000301')));
+    feed(s, band.frames(1, Uint8Array.of(0x44)));
+    feed(s, band.frames(Service.health, fromHex(v.gmRequest)));
+    const sent = band.read(feed(s, band.frames(Service.health, Uint8Array.of(0xa0, 0x17, 0xe0, 0x13, 0x27))));
+    expect(sent.some((m) => m.startsWith('health:8205e0'))).toBe(true);
+  });
+
+  it('find my band rings as a call and stops; call alerts off are restored', () => {
+    const band = fakeBand();
+    const s = new BandSession(clock, undefined, { ackAfterSave: false, callAlerts: false });
+    s.onNotification(band.handshake);
+    // Read the sent messages from the log: the contact frame is 105 bytes, which the fake band's
+    // read() would mistake for a handshake reply.
+    const ring = events(s.findBand(), 'log').map((e) => (e.type === 'log' ? `${e.service}:${e.hex}` : ''));
+    expect(ring[0]).toBe('call:0801');
+    expect(ring[1]).toContain(Buffer.from('Find my band').toString('hex'));
+    expect(ring[2]).toBe('call:0301');
+    expect(band.read(s.stopFindBand())).toEqual(['call:0300', 'call:0800']);
   });
 });
