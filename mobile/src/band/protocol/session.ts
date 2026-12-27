@@ -57,6 +57,7 @@ import {
 } from './alerts';
 import { type BandSettings, encodeSettingChange, fullSettingsRequest, parseSettingsReply, readBackRequest, type SettingChange } from './settings';
 import { allFacesRequest, installedFacesRequest, parseFaceSelection, parseFacesReply, selectFaceRequest, type WatchFace } from './faces';
+import { parseTiles, setTilesRequest, type TileLayout, tilesRequest } from './tiles';
 import { type ActivityGoals, DEFAULT_BAND_CALORIES, goalObservations, goalsRequest, goalsResult, validGoals } from './goals';
 import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
 import { parseVitals, type VitalSample } from './vitals';
@@ -92,6 +93,8 @@ export type BandEvent =
   | { type: 'face-selected'; wireId: number; changed: boolean }
   | { type: 'goals-result'; accepted: boolean }
   | { type: 'band-goals'; goals: Partial<ActivityGoals> }
+  // Cycle 8
+  | { type: 'tiles'; tiles: TileLayout }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
@@ -183,6 +186,10 @@ export class BandSession {
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
     else if (whole.service === Service.notifications) this.onNotifications(out, whole.message);
     else if (whole.service === Service.watchFace) this.onFaces(out, whole.message);
+    else if (whole.service === Service.widgets) {
+      const tiles = parseTiles(whole.message);
+      if (tiles) out.events.push({ type: 'tiles', tiles });
+    }
     else if (whole.service === Service.media) {
       const state = mediaChangedState(whole.message);
       if (state !== null) this.send(out, Service.media, mediaChangedReply(state));
@@ -328,6 +335,28 @@ export class BandSession {
     }
     this.pendingGoals = { goals, uuid, updatedMs };
     if (this.healthReadyAnnounced) this.sendGoals(out);
+    return out;
+  }
+
+  /** Ask the band for its tiles (it also sends them by itself at every connection). */
+  requestTiles(): Output {
+    const out: Output = { writes: [], events: [] };
+    this.send(out, Service.widgets, tilesRequest);
+    return out;
+  }
+
+  /** Show `shown` tiles in that order, hide the rest; then read the list back. */
+  setTiles(layout: TileLayout): Output {
+    const out: Output = { writes: [], events: [] };
+    let bytes: Bytes;
+    try {
+      bytes = setTilesRequest(layout);
+    } catch (e) {
+      out.events.push({ type: 'error', message: `Tiles not sent: ${(e as Error).message}` });
+      return out;
+    }
+    this.send(out, Service.widgets, bytes);
+    this.send(out, Service.widgets, tilesRequest);
     return out;
   }
 

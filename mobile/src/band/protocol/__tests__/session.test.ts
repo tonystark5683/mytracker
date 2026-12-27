@@ -380,3 +380,20 @@ describe('BandSession: band settings, watch faces, goals, find my band (Cycle 7)
     expect(band.read(s.stopFindBand())).toEqual(['call:0300', 'call:0800']);
   });
 });
+
+describe('BandSession: tiles (Cycle 8)', () => {
+  it('reports the tile list the band sends at connection', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.widgets, fromHex('00010203170201030202ff')));
+    expect(events(out, 'tiles')).toEqual([{ type: 'tiles', tiles: { shown: [23], hidden: [2] } }]);
+  });
+
+  it('sets tiles, then reads them back; refuses a bad layout', () => {
+    const { band, s } = readySession();
+    expect(band.read(s.setTiles({ shown: [2, 23], hidden: [] }))).toEqual(['widgets:0101020302020103170202', 'widgets:00']);
+    const bad = s.setTiles({ shown: [], hidden: [2] });
+    expect(band.read(bad)).toEqual([]);
+    expect(events(bad, 'error')).toHaveLength(1);
+  });
+});
+

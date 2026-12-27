@@ -1,0 +1,57 @@
+# Cycle 08: Information on the band (tiles, weather, find my phone, music)
+
+Dates: from 2026-12-27
+Branch: `feature/band-extras` (from `main` after PR #4)
+Status: **In progress** (approved 2026-12-27: owner chose approach A "tiles first, then one build", and asked to keep building and testing in parallel)
+
+## Goal
+
+The band shows and does more for the owner at a glance: choose and order its tiles, show the weather where the owner is, ring the iPhone from the band, and control YouTube Music from the band's music screen.
+
+## Why
+
+Owner (2026-12-27): wants information on the band like other band apps; custom/photo faces are impossible from an iPhone (new faces need Bluetooth Classic, D-105).
+
+## Non-goals
+
+- New or photo watch faces (impossible on iPhone).
+- Song titles on the band (iOS doesn't let apps read other apps' now-playing info, D-108).
+- Calendar on the band and heart-rate settings: later, from an Android capture (D-079).
+
+## Approaches (decided)
+
+- **A, chosen:** tiles first (no native code, testable on the current dev build), then weather + find my phone + music experiment in one dev build after the owner's battery reading on the Release build.
+- B: a music-only experiment build first (two builds, would disturb the battery test).
+- C: everything first, then one build (nothing testable until then).
+
+## Protocol facts
+
+- Tiles (service 15, Fit3-App `Fit3OrderCodecs.kt` `Fit3WidgetsCodec`): read `00`; band list `00 01 <total> (03 <id> 02 <order>)…`, order `ff` = hidden; set `01 01 <count> (03 <id> 02 <order>)…`. Owner's band (connect log): 19 tiles, shown 1–8 = Activity 23, Exercise 21, Sleep 28, Weather 2, Events 8, Music 6, Heart 25, Cycle 24. Max 8 shown (Samsung).
+- Weather: service 5 (`Fit3WeatherCodec.kt`), band asks; Open-Meteo data, Samsung WXCode icons.
+- Find my phone: service 2, band sends `00` start / `01` stop (D-106).
+- Music: service 9 (`Fit3MediaCodec.kt`); iPhone side `MRMediaRemoteSendCommand` (private, D-108), state from `isOtherAudioPlaying`.
+
+## Plan
+
+| # | Task | Native? | Test |
+|---|---|---|---|
+| 1 | Tiles codec (read, set) + session wiring + Band → Tiles page (show/hide, reorder, max 8) | No | Unit tests; owner on the dev build |
+| 2 | Weather codec + Open-Meteo fetch + current location (`expo-location`), answer the band's request | expo-location | Unit tests; owner after the build |
+| 3 | Find my phone: answer service 2, ring the iPhone (loud, also on silent) until stopped on the band or in the app | Swift sound | Unit tests; owner after the build |
+| 4 | Music experiment: band music screen ↔ MediaRemote play/pause/next/previous; playing state | Swift | Owner after the build; dropped if it fails |
+| 5 | One dev build (after the battery reading), owner tests 2–4 | | |
+| 6 | Reviews, docs, learning.html | | |
+
+## Log
+
+- 2026-12-27: Research: faces need Bluetooth Classic (impossible); weather/tiles codecs in Fit3-App; owner's find-my-phone test → service 2 `00`/`01`; calendar format unknown. Music researched by three agents (D-108). Owner chose approach A.
+- 2026-12-27: Task 1 in code: `protocol/tiles.ts` (read/parse/set, max 8, hidden = `ff`), session `requestTiles`/`setTiles` (+ read back) and the band's own list at connect, band-link state `tiles` (remembered as `band.tiles`, cleared with the band), page `band-tiles.tsx` (↑ ↓ Hide / Show, Save, Undo) from Band settings → Tiles. 155 tests, tsc, lint, bundle OK. Waiting for the owner's test on the dev build.
+- 2026-12-27: Owner: **tiles work** (new order on the band). Bug: saving in the app after a change made on the band stayed on "Saving…" → fixed: the band's newest list wins (save remembers its base list; 8 s timeout; note when the band changed it).
+- 2026-12-27: Owner asked for editable Today tiles (D-109): `health/today-tiles.ts` (ids, defaults, move, nearest cell, storage; 5 tests), `components/today-grid.tsx` (long-press to edit, wiggle, pan after 180 ms to reorder with LinearTransition, − remove, + Add tile; VoiceOver actions), Today screen edit bar + Add sheet; `GestureHandlerRootView` at the root. Release build 52093426833 from `main` succeeded and passed the IPA checks (bundle, no dev launcher, Send to band intent, no secrets).
+- 2026-12-27: **Owner: Today tiles work** (hold to edit, drag, remove, add). 160 tests.
+
+## Test results
+
+- Unit tests:
+- Device checks:
+- Reviews:

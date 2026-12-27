@@ -1,18 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { useCallback, useEffect, useState } from 'react';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useBand } from '@/band/band-link';
 import { BandStatusPill } from '@/components/band-status-pill';
 import { PopHero } from '@/components/ui/pop-hero';
-import { PunchTile } from '@/components/ui/punch-tile';
+import { type TileContent, TodayGrid } from '@/components/today-grid';
 import { Rings } from '@/components/ui/rings';
 import { useGoals } from '@/health/goals';
 import { useServerSync } from '@/sync/server-sync';
 import { todaySummary, type TodaySummary } from '@/health/store';
+import { loadTodayTiles, moveTile, saveTodayTiles, TODAY_TILE_NAMES, TODAY_TILES, type TodayTileId } from '@/health/today-tiles';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /**
@@ -26,6 +27,19 @@ export default function TodayScreen() {
   const band = useBand();
   const { syncNow } = useServerSync();
   const { savedVersion, battery } = band.state;
+  // Editable tiles (D-109): which and in what order, saved on the phone.
+  const [tiles, setTiles] = useState<TodayTileId[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    loadTodayTiles(db).then(setTiles).catch(() => setTiles(['heart', 'spo2', 'stress', 'calories']));
+  }, [db]);
+  const changeTiles = (next: TodayTileId[]) => {
+    setTiles(next);
+    saveTodayTiles(db, next).catch(() => {});
+  };
+  // Weather joins once Cycle 8 weather is built.
+  const available = TODAY_TILES.filter((id) => id !== 'weather');
   const [day, setDay] = useState<TodaySummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -112,19 +126,59 @@ export default function TodayScreen() {
           </PopHero>
         </Animated.View>
 
-        <View style={styles.grid}>
-          <Tile
-            index={0}
-            title="Heart"
-            value={day?.heartRate ? String(day.heartRate.value) : '—'}
-            unit="bpm"
-            note={day?.heartRate ? `${day.heartRate.min}–${day.heartRate.max} today` : 'No reading yet'}
-            href="/heart"
+        {editing ? (
+          <View style={[styles.editBar, { backgroundColor: t.card, borderColor: t.line }]}>
+            <Text style={[styles.editText, { color: t.text }]}>Hold and drag to move · − to remove</Text>
+            <Pressable onPress={() => setEditing(false)} accessibilityRole="button" hitSlop={10} style={[styles.done, { backgroundColor: t.accent }]}>
+              <Text style={[styles.doneText, { color: t.accentInk }]}>Done</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {tiles ? (
+          <TodayGrid
+            tiles={tiles}
+            editing={editing}
+            content={(id) => tileContent(id, day, battery, GOALS)}
+            onStartEdit={() => setEditing(true)}
+            onMove={(from, to) => changeTiles(moveTile(tiles, from, to))}
+            onRemove={(id) => changeTiles(tiles.filter((x) => x !== id))}
+            onAdd={() => setAdding(true)}
           />
-          <Tile index={1} title="Blood oxygen" value={day?.spo2 ? String(day.spo2.value) : '—'} unit="%" note={day?.spo2 ? at(day.spo2.atMs) : 'No reading yet'} />
-          <Tile index={2} title="Stress" value={day?.stress ? String(day.stress.value) : '—'} unit="/100" note={day?.stress ? at(day.stress.atMs) : 'No reading yet'} />
-          <Tile index={3} title="Calories" value={day ? fmt(Math.round(day.kcal)) : '—'} unit="kcal" note="from steps" inverted href="/steps" />
-        </View>
+        ) : null}
+        {tiles && tiles.length === 0 && !editing ? (
+          <Pressable onPress={() => setEditing(true)} accessibilityRole="button">
+            <Text style={[styles.emptyTiles, { color: t.mute }]}>No tiles. Tap here to add some.</Text>
+          </Pressable>
+        ) : null}
+
+        <Modal visible={adding} transparent animationType="slide" onRequestClose={() => setAdding(false)}>
+          <Pressable style={styles.backdrop} onPress={() => setAdding(false)} accessibilityLabel="Close" />
+          <View style={[styles.sheet, { backgroundColor: t.card, borderColor: t.line }]}>
+            <Text style={[styles.sheetTitle, { color: t.text }]} accessibilityRole="header">
+              Add a tile
+            </Text>
+            {available.filter((id) => !tiles?.includes(id)).length === 0 ? (
+              <Text style={[styles.editText, { color: t.mute }]}>All tiles are already on Today.</Text>
+            ) : (
+              available
+                .filter((id) => !tiles?.includes(id))
+                .map((id) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      changeTiles([...(tiles ?? []), id]);
+                      setAdding(false);
+                    }}
+                    style={({ pressed }) => [styles.sheetRow, { backgroundColor: t.card2, opacity: pressed ? 0.8 : 1 }]}>
+                    <Text style={[styles.sheetRowText, { color: t.text }]}>{TODAY_TILE_NAMES[id]}</Text>
+                    <Text style={[styles.sheetRowText, { color: t.accent }]}>Add</Text>
+                  </Pressable>
+                ))
+            )}
+          </View>
+        </Modal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -144,29 +198,44 @@ function HeroStat({ label, value, extra, href }: { label: string; value: string;
   );
 }
 
-function Tile({ index, title, value, unit, note, inverted, href }: { index: number; title: string; value: string; unit: string; note: string; inverted?: boolean; href?: DetailHref }) {
-  const t = useMidnightPop();
-  const ink = inverted ? t.cream : t.ink;
-  return (
-    <Animated.View entering={ZoomIn.delay(80 + index * 60).springify().damping(12)} style={styles.cell}>
-      <Pressable
-        disabled={!href}
-        onPress={() => href && router.push(href)}
-        accessibilityRole={href ? 'button' : undefined}
-        style={({ pressed }) => ({ transform: [{ translateX: pressed ? 3 : 0 }, { translateY: pressed ? 3 : 0 }] })}>
-      <PunchTile inverted={inverted} accessibilityLabel={`${title}: ${value === '—' ? 'no reading yet' : `${value} ${unit}`}. ${note}`}>
-        <Text style={[styles.tileTitle, { color: ink }]}>{title}</Text>
-        <Text style={[styles.tileValue, { color: ink }]}>
-          {value}
-          {value !== '—' ? <Text style={styles.tileUnit}> {unit}</Text> : null}
-        </Text>
-        <Text style={[styles.tileNote, { color: ink }]}>{note}</Text>
-      </PunchTile>
-      </Pressable>
-    </Animated.View>
-  );
+/** What each Today tile shows (D-109). */
+function tileContent(
+  id: TodayTileId,
+  day: TodaySummary | null,
+  battery: { percent: number; charging: boolean } | null,
+  goals: { steps: number; activeMinutes: number },
+): TileContent {
+  switch (id) {
+    case 'heart':
+      return {
+        title: 'Heart',
+        value: day?.heartRate ? String(day.heartRate.value) : '—',
+        unit: 'bpm',
+        note: day?.heartRate ? `${day.heartRate.min}–${day.heartRate.max} today` : 'No reading yet',
+        href: '/heart',
+      };
+    case 'spo2':
+      return { title: 'Blood oxygen', value: day?.spo2 ? String(day.spo2.value) : '—', unit: '%', note: day?.spo2 ? at(day.spo2.atMs) : 'No reading yet' };
+    case 'stress':
+      return { title: 'Stress', value: day?.stress ? String(day.stress.value) : '—', unit: '/100', note: day?.stress ? at(day.stress.atMs) : 'No reading yet' };
+    case 'calories':
+      return { title: 'Calories', value: day ? fmt(Math.round(day.kcal)) : '—', unit: 'kcal', note: 'from steps', inverted: true, href: '/steps' };
+    case 'restingHr':
+      return { title: 'Resting HR', value: day?.heartRate ? String(day.heartRate.min) : '—', unit: 'bpm', note: day?.heartRate ? 'lowest today' : 'No reading yet', href: '/heart' };
+    case 'distance':
+      return { title: 'Distance', value: day ? (day.meters / 1000).toFixed(1) : '—', unit: 'km', note: 'today', href: '/steps' };
+    case 'battery':
+      return { title: 'Band battery', value: battery ? String(battery.percent) : '—', unit: '%', note: battery ? (battery.charging ? 'charging' : 'on the band') : 'not connected', href: '/band-lab' };
+    case 'steps':
+      return { title: 'Steps', value: fmt(day?.steps), unit: '', note: `goal ${fmt(goals.steps)}`, href: '/steps' };
+    case 'activeMinutes':
+      return { title: 'Active', value: String(day?.activeMinutes ?? 0), unit: 'min', note: `goal ${goals.activeMinutes} min`, href: '/steps' };
+    case 'sleep':
+      return { title: 'Sleep', value: day?.sleep ? hm(day.sleep.minutes) : '—', unit: '', note: day?.sleep ? 'last night' : 'No sleep yet', href: '/sleep' };
+    case 'weather':
+      return { title: 'Weather', value: '—', unit: '', note: 'coming soon' };
+  }
 }
-
 
 const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('en-US'));
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
@@ -194,10 +263,14 @@ const styles = StyleSheet.create({
   heroLabel: { fontFamily: Font.semibold, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
   heroValue: { fontFamily: Font.extrabold, fontSize: 24, letterSpacing: -0.8, color: '#fff', fontVariant: ['tabular-nums'] },
   heroExtra: { fontFamily: Font.semibold, fontSize: 13, letterSpacing: 0, color: 'rgba(255,255,255,0.85)' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
-  cell: { width: '48%' },
-  tileTitle: { fontFamily: Font.bold, fontSize: 13 },
-  tileValue: { fontFamily: Font.extrabold, fontSize: 32, letterSpacing: -1.4, marginTop: 8, fontVariant: ['tabular-nums'] },
-  tileUnit: { fontFamily: Font.bold, fontSize: 14, letterSpacing: 0 },
-  tileNote: { fontFamily: Font.medium, fontSize: 13, marginTop: 4, opacity: 0.75 },
+  editBar: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 18, paddingLeft: 14, paddingRight: 6, minHeight: 52 },
+  editText: { flex: 1, fontFamily: Font.semibold, fontSize: 14 },
+  done: { minHeight: 40, paddingHorizontal: 18, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  doneText: { fontFamily: Font.bold, fontSize: 15 },
+  emptyTiles: { fontFamily: Font.semibold, fontSize: 15, textAlign: 'center', paddingVertical: 20 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 20, paddingBottom: 40, gap: 10 },
+  sheetTitle: { fontFamily: Font.extrabold, fontSize: 20, marginBottom: 6 },
+  sheetRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 52, borderRadius: 14, paddingHorizontal: 16 },
+  sheetRowText: { fontFamily: Font.bold, fontSize: 16 },
 });

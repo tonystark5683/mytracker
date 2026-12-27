@@ -82,7 +82,7 @@ export default function BandLabScreen() {
         ) : null}
 
         {connected ? (
-          <>
+          <View style={styles.block}>
             <View style={styles.grid}>
               <View style={card}>
                 <Text style={label}>Battery</Text>
@@ -105,7 +105,7 @@ export default function BandLabScreen() {
               <SmallButton label="Band settings" onPress={() => router.push('/band-settings')} />
               <SmallButton label={s.findingBand ? 'Stop ringing' : 'Find my band'} onPress={s.findingBand ? band.stopFindBand : band.findBand} />
             </View>
-          </>
+          </View>
         ) : null}
 
         <View style={card}>

@@ -14,6 +14,7 @@ import { BandApp } from './protocol/alerts';
 import { type BandEvent, BandSession, type OutgoingNotification, type Output, type SetupStage } from './protocol/session';
 import { type BandSettings, type SettingChange } from './protocol/settings';
 import { type WatchFace } from './protocol/faces';
+import { type TileLayout } from './protocol/tiles';
 import { runSettingsTest } from './settings-test';
 import { alertDecision, type AlertPrefs, type AlertSource, DEFAULT_ALERT_PREFS, loadAlertPrefs, saveAlertPrefs } from './alert-filter';
 import { GOALS, loadGoals } from '../health/goals';
@@ -46,6 +47,8 @@ export type BandLinkState = {
   /** Cycle 7: what the band last reported (empty until its reply). */
   bandSettings: BandSettings;
   faces: WatchFace[] | null;
+  /** The band's tiles (Cycle 8), remembered for offline. */
+  tiles: TileLayout | null;
   findingBand: boolean;
   settingsTestRunning: boolean;
   alertPrefs: AlertPrefs;
@@ -71,6 +74,7 @@ const initial = (available: boolean): BandLinkState => ({
   log: [],
   bandSettings: {},
   faces: null,
+  tiles: null,
   findingBand: false,
   settingsTestRunning: false,
   alertPrefs: DEFAULT_ALERT_PREFS,
@@ -125,9 +129,11 @@ export function useBandLink(db: HealthDb | null = null) {
   const findTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Forget what we knew about a band (its settings, faces, which goals it has): a new band starts fresh. */
   const clearBandData = useCallback(async () => {
-    setState((st) => ({ ...st, bandSettings: {}, faces: null }));
+    setState((st) => ({ ...st, bandSettings: {}, faces: null, tiles: null }));
     if (!db) return;
-    await Promise.all([setSetting(db, 'band.settings', null), setSetting(db, 'band.faces', null), setSetting(db, 'goals.bandSent', null)]);
+    await Promise.all(
+      ['band.settings', 'band.faces', 'band.tiles', 'goals.bandSent'].map((k) => setSetting(db, k, null)),
+    );
   }, [db]);
   /** Goals waiting for the band's answer, as "steps/minutes" (D-080). */
   const goalsInFlight = useRef<string | null>(null);
@@ -258,6 +264,10 @@ export function useBandLink(db: HealthDb | null = null) {
         case 'face-selected':
           addLog(`watch face ${e.changed ? 'changed to' : 'is'} #${e.wireId}`);
           setState((st) => ({ ...st, faces: st.faces?.map((f) => ({ ...f, current: f.wireId === e.wireId })) ?? null }));
+          break;
+        case 'tiles':
+          patch({ tiles: e.tiles });
+          if (db) setSetting(db, 'band.tiles', JSON.stringify(e.tiles)).catch(() => {});
           break;
         case 'goals-result': {
           addLog(`band ${e.accepted ? 'accepted' : 'refused'} the goals`);
@@ -524,13 +534,14 @@ export function useBandLink(db: HealthDb | null = null) {
   // The band's last settings and faces, for the Band settings page while disconnected (D-090).
   useEffect(() => {
     if (!db) return;
-    Promise.all([getSetting(db, 'band.settings'), getSetting(db, 'band.faces')])
-      .then(([settings, faces]) => {
+    Promise.all([getSetting(db, 'band.settings'), getSetting(db, 'band.faces'), getSetting(db, 'band.tiles')])
+      .then(([settings, faces, tiles]) => {
         const parsed: Partial<BandLinkState> = {};
         if (settings) parsed.bandSettings = JSON.parse(settings) as BandSettings;
         if (faces) parsed.faces = JSON.parse(faces) as WatchFace[];
+        if (tiles) parsed.tiles = JSON.parse(tiles) as TileLayout;
         // Live values from a connection that's already running win over the remembered ones.
-        setState((st) => ({ ...st, ...parsed, ...(Object.keys(st.bandSettings).length ? { bandSettings: st.bandSettings } : {}), ...(st.faces ? { faces: st.faces } : {}) }));
+        setState((st) => ({ ...st, ...parsed, ...(Object.keys(st.bandSettings).length ? { bandSettings: st.bandSettings } : {}), ...(st.faces ? { faces: st.faces } : {}), ...(st.tiles ? { tiles: st.tiles } : {}) }));
       })
       .catch(() => {});
   }, [db]);
@@ -612,6 +623,8 @@ export function useBandLink(db: HealthDb | null = null) {
     syncGoals: () => syncGoalsRef.current(),
     changeSetting: (c: SettingChange) => run((s) => s.changeSetting(c)),
     loadFaces: () => run((s) => s.requestFaces()),
+    loadTiles: () => run((s) => s.requestTiles()),
+    setTiles: (layout: TileLayout) => run((s) => s.setTiles(layout)),
     selectFace: (f: WatchFace) => run((s) => s.selectFace(f)),
     /** Ring the band like a call (D-078); stops by itself after 30 s. */
     findBand: () => {

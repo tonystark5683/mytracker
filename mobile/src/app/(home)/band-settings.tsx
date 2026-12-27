@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -134,6 +135,18 @@ export default function BandSettingsScreen() {
           <Text style={[styles.note, { color: t.mute }]}>{connected ? 'Asking the band…' : 'Connect your band to see its watch faces.'}</Text>
         )}
         <Text style={[styles.note, { color: t.mute }]}>Faces already on the band. Adding new faces isn&apos;t possible from an iPhone.</Text>
+      </CalmCard>
+
+      <CalmCard title="Tiles">
+        <Text style={[styles.note, { color: t.mute }]}>
+          {band.state.tiles ? `${band.state.tiles.shown.length} shown on the band. Choose which and in what order.` : 'The swipe screens on your band.'}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/band-tiles')}
+          style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+          <Text style={[styles.buttonText, { color: t.text }]}>Edit tiles</Text>
+        </Pressable>
       </CalmCard>
 
       <CalmCard title="Find my band">

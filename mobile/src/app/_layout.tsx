@@ -11,6 +11,7 @@ import {
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { installGlobalErrorHandler } from '@/health/crash-log';
@@ -40,11 +41,14 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
+    // Needed by the Today tiles' drag gesture (react-native-gesture-handler 3).
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <AnimatedSplashOverlay />
         <Stack screenOptions={{ headerShown: false }} />
       </ThemeProvider>
     </ClerkProvider>
+    </GestureHandlerRootView>
   );
 }

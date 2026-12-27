@@ -26,6 +26,7 @@ export default function HomeLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Today' }} />
           <Stack.Screen name="band-settings" options={{ headerShown: true, title: 'Band settings', headerBackTitle: 'Settings' }} />
+          <Stack.Screen name="band-tiles" options={{ headerShown: true, title: 'Tiles', headerBackTitle: 'Back' }} />
         </Stack>
       </BandWithStore>
     </SQLiteProvider>

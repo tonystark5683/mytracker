@@ -107,6 +107,17 @@ From Fit3-App (GPL-3.0-only): `Fit3HealthCodec.kt`, `Fit3VitalCodec.kt`, `Fit3Sl
 3. Is pairing (bonding) required, and does iOS prompt?
 4. Does our firmware match R390XXU0AZA3? Read it from WatchInfo.
 
+## Find my phone (verified 2026-12-27, owner's band)
+
+Service 2. When the owner tapped Find My Phone → Start on the band, it sent `00`; Stop sent `01` (twice, same pattern). No reply needed known yet.
+
+## Weather, tiles, faces (Cycle 8 research, 2026-12-27)
+
+- Weather: service 5, Fit3-App `Fit3WeatherCodec.kt` (band requests kind 0/1, answer = Samsung SAWeatherMessageData WEATHER_INFO, Samsung WXCode icons; Open-Meteo data).
+- Tiles and apps order: Fit3-App `Fit3OrderCodecs.kt` (services 15 and 24; Tiles reply uses a request/fixed header on AZA3, Apps a response/variable one). Band sends its widget list at connect (`widgets 0001…`).
+- Calendar: service 8; the band sends `0c`, `0d`, `07 11 00…` at connect; no public reply format.
+- Installing new watch faces, media files, firmware: Bluetooth Classic RFCOMM only (Fit3-App `BandFileManager.kt`; Fit3Bridge STATUS P4): not possible from an iPhone app.
+
 ## Sources
 
 - [Fit3Bridge PROTOCOL.md](https://github.com/GokulArumugam/Fit3Bridge/blob/main/docs/PROTOCOL.md) and [STATUS.md](https://github.com/GokulArumugam/Fit3Bridge/blob/main/docs/STATUS.md)
