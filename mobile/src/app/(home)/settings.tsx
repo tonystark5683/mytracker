@@ -10,6 +10,7 @@ import { type AlertPrefs, hhmm } from '@/band/alert-filter';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOAL_STEPS, type Goals, useGoals } from '@/health/goals';
 import { Stepper } from '@/components/ui/stepper';
+import { Stagger } from '@/components/ui/stagger';
 import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
 import { IS_IPAD, useServerSync } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Stagger>
       <Stack.Screen
         options={{
           headerStyle: { backgroundColor: t.app },
@@ -94,6 +96,7 @@ export default function SettingsScreen() {
           open-source projects Fit3-App and Fit3Bridge (GPL-3.0).
         </Text>
       </CalmCard>
+      </Stagger>
     </ScrollView>
   );
 }
@@ -314,7 +317,7 @@ function Button({ label, onPress, danger }: { label: string; onPress: () => void
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       <Text style={[styles.buttonText, { color: danger ? t.danger : t.text }]}>{label}</Text>
     </Pressable>
   );

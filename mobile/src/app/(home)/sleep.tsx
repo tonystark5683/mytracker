@@ -7,6 +7,7 @@ import { STAGES, StageTimeline } from '@/components/charts/stage-timeline';
 import { CalmCard } from '@/components/ui/calm-card';
 import { PopHero } from '@/components/ui/pop-hero';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { Stagger } from '@/components/ui/stagger';
 import { type SleepDay, sleepDay } from '@/health/detail';
 import { clock, hm, startOfDay, weekdayLong } from '@/health/days';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
@@ -31,6 +32,7 @@ export default function SleepScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content}>
+      <Stagger>
       <ScreenHeader title="Sleep" />
       <View style={styles.nav}>
         <NavButton label="‹" hint="Earlier night" onPress={() => setOffset((o) => o - 1)} />
@@ -98,6 +100,7 @@ export default function SleepScreen() {
           </Text>
         </CalmCard>
       ) : null}
+      </Stagger>
     </ScrollView>
   );
 }

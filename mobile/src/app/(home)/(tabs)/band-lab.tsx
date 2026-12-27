@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PopHero } from '@/components/ui/pop-hero';
 import { PunchButton } from '@/components/ui/punch-button';
+import { Stagger } from '@/components/ui/stagger';
 import { useBand } from '@/band/band-link';
 import { Font, Radius, useMidnightPop } from '@/theme/midnight-pop';
 
@@ -41,6 +42,7 @@ export default function BandLabScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.app }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Stagger>
         <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
           Band
         </Text>
@@ -157,6 +159,7 @@ export default function BandLabScreen() {
             </View>
           ) : null}
         </View>
+        </Stagger>
       </ScrollView>
     </SafeAreaView>
   );

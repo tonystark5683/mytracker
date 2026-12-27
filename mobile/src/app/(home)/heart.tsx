@@ -8,6 +8,7 @@ import { ZoneBar } from '@/components/charts/zone-bar';
 import { CalmCard } from '@/components/ui/calm-card';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Segmented } from '@/components/ui/segmented';
+import { Stagger } from '@/components/ui/stagger';
 import { type HeartDay, heartDay, rangesByDay } from '@/health/detail';
 import { clock, lastDays, startOfDay, weekdayLong } from '@/health/days';
 import { getSetting } from '@/health/store';
@@ -44,6 +45,7 @@ export default function HeartScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content}>
+      <Stagger>
       <ScreenHeader title="Heart rate" />
       <Segmented options={[{ key: 'day', label: 'Today' }, { key: 'week', label: 'Week' }]} value={view} onChange={setView} />
 
@@ -73,6 +75,7 @@ export default function HeartScreen() {
           <WeekRanges days={week} />
         </CalmCard>
       )}
+      </Stagger>
     </ScrollView>
   );
 }

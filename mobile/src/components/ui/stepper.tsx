@@ -57,7 +57,7 @@ export function Stepper({ label, value, display, min, max, step, onChange, disab
         onLongPress={() => hold(dir)}
         onPressOut={stop}
         hitSlop={4}
-        style={({ pressed }) => [styles.btn, { backgroundColor: t.card2, opacity: off ? 0.35 : pressed ? 0.7 : 1 }]}>
+        style={({ pressed }) => [styles.btn, { backgroundColor: t.card2, opacity: off ? 0.35 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
         <Text style={[styles.btnText, { color: t.text }]}>{dir < 0 ? '−' : '+'}</Text>
       </Pressable>
     );

@@ -7,6 +7,7 @@ import { type BandSettings, SCREEN_TIMEOUTS, type SettingChange } from '@/band/p
 import { CalmCard } from '@/components/ui/calm-card';
 import { Segmented } from '@/components/ui/segmented';
 import { Stepper } from '@/components/ui/stepper';
+import { Stagger } from '@/components/ui/stagger';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
 /**
@@ -35,6 +36,7 @@ export default function BandSettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: t.app }} contentContainerStyle={styles.content}>
+      <Stagger>
       {!connected ? (
         <CalmCard>
           <Text style={[styles.banner, { color: t.text }]}>Connect your band to change settings</Text>
@@ -140,10 +142,11 @@ export default function BandSettingsScreen() {
           accessibilityRole="button"
           disabled={off}
           onPress={findingBand ? band.stopFindBand : band.findBand}
-          style={({ pressed }) => [styles.button, { backgroundColor: findingBand ? t.accent : t.card2, opacity: off ? 0.4 : pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [styles.button, { backgroundColor: findingBand ? t.accent : t.card2, opacity: off ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
           <Text style={[styles.buttonText, { color: findingBand ? t.accentInk : t.text }]}>{findingBand ? 'Stop ringing' : 'Ring my band'}</Text>
         </Pressable>
       </CalmCard>
+      </Stagger>
     </ScrollView>
   );
 }
@@ -241,7 +244,7 @@ function FaceChip({ face, disabled, onPress }: { face: WatchFace; disabled: bool
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
-        { backgroundColor: face.current ? t.accent : t.card2, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 },
+        { backgroundColor: face.current ? t.accent : t.card2, opacity: disabled ? 0.5 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
       ]}>
       <Text style={[styles.chipText, { color: face.current ? t.accentInk : t.text }]}>
         {label}
