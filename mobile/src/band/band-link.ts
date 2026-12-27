@@ -15,7 +15,7 @@ import { type BandEvent, BandSession, type OutgoingNotification, type Output, ty
 import { type BandSettings, type SettingChange } from './protocol/settings';
 import { type WatchFace } from './protocol/faces';
 import { runSettingsTest } from './settings-test';
-import { GOALS } from '../health/goals';
+import { GOALS, loadGoals } from '../health/goals';
 import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
@@ -120,6 +120,9 @@ export function useBandLink(db: HealthDb | null = null) {
   /** Band events awaited by the Settings test (Cycle 7). */
   const waiters = useRef(new Set<(e: BandEvent) => boolean>());
   const findTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Goals waiting for the band's answer, as "steps/minutes" (D-080). */
+  const goalsInFlight = useRef<string | null>(null);
+  const syncGoalsRef = useRef<() => void>(() => {});
 
   useEffect(() => () => flushActivity(), [flushActivity]);
 
@@ -206,6 +209,7 @@ export function useBandLink(db: HealthDb | null = null) {
           lastHealthSync.current = Date.now(); // the session requests data right after this
           patch({ healthReady: true });
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
+          syncGoalsRef.current(); // goals changed while the band was away go out now (D-080)
           break;
         case 'health-request-accepted':
           addLog(`band accepted health request #${e.sequence}`);
@@ -235,17 +239,24 @@ export function useBandLink(db: HealthDb | null = null) {
         }
         case 'settings':
           patch({ bandSettings: e.settings });
+          // Remembered so the Band settings page can show them while disconnected (D-090).
+          if (db) setSetting(db, 'band.settings', JSON.stringify(e.settings)).catch(() => {});
           break;
         case 'faces':
           patch({ faces: e.faces });
+          if (db) setSetting(db, 'band.faces', JSON.stringify(e.faces)).catch(() => {});
           break;
         case 'face-selected':
           addLog(`watch face ${e.changed ? 'changed to' : 'is'} #${e.wireId}`);
           setState((st) => ({ ...st, faces: st.faces?.map((f) => ({ ...f, current: f.wireId === e.wireId })) ?? null }));
           break;
-        case 'goals-result':
+        case 'goals-result': {
           addLog(`band ${e.accepted ? 'accepted' : 'refused'} the goals`);
+          const sent = goalsInFlight.current;
+          goalsInFlight.current = null;
+          if (e.accepted && sent && db) setSetting(db, 'goals.bandSent', sent).catch(() => {});
           break;
+        }
         case 'band-goals':
           addLog(`band goals: ${JSON.stringify(e.goals)}`);
           break;
@@ -476,6 +487,20 @@ export function useBandLink(db: HealthDb | null = null) {
     return () => sub.remove();
   }, [flushActivity]);
 
+  // The band's last settings and faces, for the Band settings page while disconnected (D-090).
+  useEffect(() => {
+    if (!db) return;
+    Promise.all([getSetting(db, 'band.settings'), getSetting(db, 'band.faces')])
+      .then(([settings, faces]) => {
+        const parsed: Partial<BandLinkState> = {};
+        if (settings) parsed.bandSettings = JSON.parse(settings) as BandSettings;
+        if (faces) parsed.faces = JSON.parse(faces) as WatchFace[];
+        // Live values from a connection that's already running win over the remembered ones.
+        setState((st) => ({ ...st, ...parsed, ...(Object.keys(st.bandSettings).length ? { bandSettings: st.bandSettings } : {}), ...(st.faces ? { faces: st.faces } : {}) }));
+      })
+      .catch(() => {});
+  }, [db]);
+
   const run = (fn: (s: BandSession) => Output) => {
     const s = session.current;
     if (!s) return addLog('not connected');
@@ -508,6 +533,33 @@ export function useBandLink(db: HealthDb | null = null) {
     return id;
   };
 
+  /** Send the app's step and active-minute goals if the band doesn't have them yet (D-080, D-089). */
+  const syncGoals = async () => {
+    const s = session.current;
+    if (!db || !s || !healthReadyRef.current || goalsInFlight.current) return;
+    try {
+      const goals = await loadGoals(db);
+      const key = `${goals.steps}/${goals.activeMinutes}`;
+      if ((await getSetting(db, 'goals.bandSent')) === key) return;
+      const uuid = await goalsUuid();
+      if (s !== session.current) return;
+      goalsInFlight.current = key;
+      addLog(`sending goals to the band: ${goals.steps} steps, ${goals.activeMinutes} active min`);
+      apply(s.setGoals({ steps: goals.steps, activeMinutes: goals.activeMinutes }, uuid, Date.now()));
+      // No answer in 15 s: allow another try on the next change or connection.
+      setTimeout(() => {
+        if (goalsInFlight.current === key) goalsInFlight.current = null;
+      }, 15_000);
+    } catch (err) {
+      addLog(`goals not sent: ${String(err)}`);
+    }
+  };
+  useEffect(() => {
+    syncGoalsRef.current = () => {
+      syncGoals().catch(() => {});
+    };
+  });
+
   const stopFindBand = () => {
     if (findTimer.current) clearTimeout(findTimer.current);
     findTimer.current = null;
@@ -519,6 +571,8 @@ export function useBandLink(db: HealthDb | null = null) {
     state,
     // ------------------------------------------------ band settings (Cycle 7)
     readBandSettings: () => run((s) => s.requestSettings()),
+    /** Goals changed in Settings: send them now if the band is connected, else at the next connection. */
+    syncGoals: () => syncGoalsRef.current(),
     changeSetting: (c: SettingChange) => run((s) => s.changeSetting(c)),
     loadFaces: () => run((s) => s.requestFaces()),
     selectFace: (f: WatchFace) => run((s) => s.selectFace(f)),
@@ -538,9 +592,10 @@ export function useBandLink(db: HealthDb | null = null) {
       patch({ settingsTestRunning: true });
       try {
         const uuid = await goalsUuid();
+        const goals = db ? await loadGoals(db) : GOALS;
         await runSettingsTest(
           { run, waitFor, log: addLog, pause: (ms) => new Promise((r) => setTimeout(r, ms)) },
-          { goals: { steps: GOALS.steps, activeMinutes: GOALS.activeMinutes, uuid } },
+          { goals: { steps: goals.steps, activeMinutes: goals.activeMinutes, uuid } },
         );
       } catch (err) {
         addLog(`TEST stopped: ${String(err)}`);

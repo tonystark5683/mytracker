@@ -9,7 +9,7 @@ import { useBand } from '@/band/band-link';
 import { PopHero } from '@/components/ui/pop-hero';
 import { PunchTile } from '@/components/ui/punch-tile';
 import { Rings } from '@/components/ui/rings';
-import { GOALS } from '@/health/goals';
+import { useGoals } from '@/health/goals';
 import { useServerSync } from '@/sync/server-sync';
 import { todaySummary, type TodaySummary } from '@/health/store';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
@@ -20,6 +20,7 @@ import { Font, useMidnightPop } from '@/theme/midnight-pop';
  */
 export default function TodayScreen() {
   const t = useMidnightPop();
+  const { goals: GOALS } = useGoals();
   const db = useSQLiteContext();
   const band = useBand();
   const { syncNow } = useServerSync();

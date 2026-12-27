@@ -1,6 +1,6 @@
 # Feature: Band settings
 
-Status: Planned for Cycle 7 (D-077 to D-083)
+Status: **Working on the owner's band (2026-12-27)**: display, vibration, wrist/button, watch faces, goals, find my band. Not included: sleep/theatre mode (D-086), double press (D-091), heart-rate settings (later, D-079)
 Requirements: R-30, R-31, R-32, R-33, R-34
 Screens: [band](../screens/band.md)
 
@@ -51,3 +51,4 @@ Can't install new watch faces or update firmware (needs Bluetooth Classic). Hear
 |---|---|---|
 | 2026-12-26 | Planned | 0 |
 | 2026-12-27 | Scope and sources decided | 7 |
+| 2026-12-27 | Built and verified on the band (Settings test 14/14, Band settings page) | 7 |

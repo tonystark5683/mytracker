@@ -35,14 +35,14 @@ Sources: yuriyurin/Fit3-App `Fit3SettingsCodec.kt`, `Fit3ActivityGoalCodec.kt` a
 
 ## Done when
 
-- [ ] Each setting changes on the band and the app reads back the same value (PC session first, then iPhone).
-- [ ] Watch face switch works from the app.
-- [ ] Changing goals in the app changes the band's step and active-minute goals.
-- [ ] Find my band rings until stopped from the band or the app.
+- [x] Each setting changes on the band and the app reads back the same value (Settings test run 2 + Band settings page, 2026-12-27). Sleep/theatre left out (D-086).
+- [x] Watch face switch works from the app.
+- [x] Changing goals in the app changes the band's step and active-minute goals.
+- [x] Find my band rings until stopped from the band or the app.
 - [ ] Alert switches (Calls, Messages, Mail, Other) and quiet hours block alerts as set.
 - [ ] Design and animation pass done on every screen, dark and light, Reduce Motion checked.
 - [ ] A day's battery use read and acceptable to the owner.
-- [ ] Sleep check (D-054) and call test (D-069) done on the band.
+- [ ] Sleep check (D-054) and call test (D-069) done on the band. Call test passed (D-085); sleep check still open.
 - [ ] Tests, typecheck, lint pass; code and security reviews done; docs and learning.html updated.
 
 ## Plan (approved by owner on 2026-12-27)

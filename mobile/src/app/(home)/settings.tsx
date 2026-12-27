@@ -7,7 +7,8 @@ import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInpu
 
 import { useBand } from '@/band/band-link';
 import { CalmCard } from '@/components/ui/calm-card';
-import { GOALS } from '@/health/goals';
+import { GOAL_STEPS, type Goals, useGoals } from '@/health/goals';
+import { Stepper } from '@/components/ui/stepper';
 import { type Activity, activitySince, type AppError, clearErrors, getSetting, listErrors, setSetting } from '@/health/store';
 import { IS_IPAD, useServerSync } from '@/sync/server-sync';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
@@ -54,18 +55,14 @@ export default function SettingsScreen() {
         <Button label="Sign out" onPress={onSignOut} danger />
       </CalmCard>
 
-      <CalmCard title="Daily goals">
-        <Row label="Steps" value={GOALS.steps.toLocaleString('en-US')} />
-        <Row label="Active minutes" value={String(GOALS.activeMinutes)} />
-        <Row label="Sleep" value={`${GOALS.sleepMinutes / 60} h`} />
-        <Text style={[styles.note, { color: t.mute }]}>Editing goals comes in a later update.</Text>
-      </CalmCard>
+      <GoalsCard />
 
       <CalmCard title="My band">
         <Row label="Band" value={remembered?.name ?? 'None yet'} />
         <Row label="Status" value={statusText(connection)} />
         {remembered ? (
           <>
+            <Button label="Band settings" onPress={() => router.push('/band-settings')} />
             {connection !== 'ready' ? <Button label="Reconnect" onPress={band.sync} /> : null}
             <Button label="Forget this band" onPress={onForget} danger />
           </>
@@ -97,6 +94,31 @@ export default function SettingsScreen() {
         </Text>
       </CalmCard>
     </ScrollView>
+  );
+}
+
+/** Daily goals (D-089): steps and active minutes also go to the band (D-080). */
+function GoalsCard() {
+  const t = useMidnightPop();
+  const { goals, setGoal } = useGoals();
+  const item = (key: keyof Goals, label: string, format: (v: number) => string) => (
+    <Stepper
+      label={label}
+      value={goals[key]}
+      display={format(goals[key])}
+      min={GOAL_STEPS[key].min}
+      max={GOAL_STEPS[key].max}
+      step={GOAL_STEPS[key].step}
+      onChange={(v) => setGoal(key, v)}
+    />
+  );
+  return (
+    <CalmCard title="Daily goals">
+      {item('steps', 'Steps', (v) => v.toLocaleString('en-US'))}
+      {item('activeMinutes', 'Active minutes', (v) => `${v} min`)}
+      {item('sleepMinutes', 'Sleep', (v) => `${Math.floor(v / 60)} h${v % 60 ? ` ${v % 60} min` : ''}`)}
+      <Text style={[styles.note, { color: t.mute }]}>Steps and active minutes are also set on your band.</Text>
+    </CalmCard>
   );
 }
 

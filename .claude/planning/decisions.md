@@ -91,3 +91,11 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-085 | 2026-12-27 | Call alert test (D-069) passed: the band showed a real incoming call during the Settings test run | Seen by the owner on the band | Owner | Final |
 | D-086 | 2026-12-27 | Sleep mode and theatre mode left out of the app: switched on the band itself | The commands from Fit3-App didn't turn them on on the owner's band | Owner | Final |
 | D-087 | 2026-12-27 | Band settings get their own page, opened from Settings → My band; the Band tab (Band lab) stays as it is | Owner's choice | Owner | Final |
+| D-088 | 2026-12-27 | Band settings page layout: calm cards Display (brightness −/+, auto brightness, always-on, raise to wake, touch to wake, timeout chips), Vibration, Wear (wrist, button), Watch face, Find my band | Matches Midnight Pop; one control per setting | Owner (Claude recommended) | Final |
+| D-089 | 2026-12-27 | Goals become editable in Settings → Daily goals; steps and active minutes go to the band when changed | One place for goals (D-080) | Owner (Claude recommended) | Final |
+| D-090 | 2026-12-27 | Band not connected: show the band's last settings greyed out with "Connect your band to change settings" | The page stays useful and honest | Owner (Claude recommended) | Final |
+| D-091 | 2026-12-27 | Vibration shown as Normal (0) / Strong (1); double-press action hidden until its ids are known | Samsung's usual meaning for the vibration flag; double-press ids unknown | Owner | Final |
+| D-092 | 2026-12-27 | Quiet hours silence Messages, Mail and Other (dropped, not shown later); calls still ring | Important calls still reach the owner at night | Owner (Claude recommended) | Final |
+| D-093 | 2026-12-27 | Quiet hours start off, with 23:00–07:00 pre-filled | Nothing changes until the owner switches it on | Owner (Claude recommended) | Final |
+| D-094 | 2026-12-27 | Alert switches (Calls, Messages, Mail, Other) and quiet hours go in Settings → Alerts on the band | Next to the existing alert switches | Owner (Claude recommended) | Final |
+
