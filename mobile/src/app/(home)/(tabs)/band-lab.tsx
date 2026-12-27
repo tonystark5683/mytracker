@@ -103,6 +103,16 @@ export default function BandLabScreen() {
                 <SmallButton label="Battery" onPress={band.readBattery} />
                 <SmallButton label="Disconnect" onPress={band.disconnect} />
               </View>
+              {/* Cycle 7 (D-084): try every band setting on the real band; results go to the log. */}
+              <View style={styles.row}>
+                <SmallButton
+                  label={s.settingsTestRunning ? 'Testing… (~2 min)' : 'Settings test'}
+                  onPress={() => {
+                    if (!s.settingsTestRunning) band.runSettingsTest();
+                  }}
+                />
+                <SmallButton label={s.findingBand ? 'Stop ringing' : 'Find band'} onPress={s.findingBand ? band.stopFindBand : band.findBand} />
+              </View>
             </View>
           </>
         ) : null}

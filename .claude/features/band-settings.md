@@ -1,6 +1,6 @@
 # Feature: Band settings
 
-Status: Planned
+Status: Planned for Cycle 7 (D-077 to D-083)
 Requirements: R-30, R-31, R-32, R-33, R-34
 Screens: [band](../screens/band.md)
 
@@ -15,6 +15,10 @@ Changes the band's settings from the iPhone: brightness, always-on display, rais
 - Read back after each write so the screen shows the band's real state.
 
 Protocol details: [research/02](../research/02-fit3-ble-protocol.md).
+
+## Cycle 7 plan (2026-12-27)
+
+Scope and protocol table: [cycle-07](../dev-cycles/cycle-07-band-settings-polish.md). Display, vibration, modes, wrist/button, double press and full-settings read from Fit3-App `Fit3SettingsCodec.kt` (service 11); watch faces from Fit3Bridge `WatchFaceCodec.swift` (service 6); goals from Fit3-App `Fit3ActivityGoalCodec.kt`. Find my band uses the call ring (D-078). Heart-rate settings later from an Android capture (D-079).
 
 ## Files
 
@@ -46,3 +50,4 @@ Can't install new watch faces or update firmware (needs Bluetooth Classic). Hear
 | Date | Change | Cycle |
 |---|---|---|
 | 2026-12-26 | Planned | 0 |
+| 2026-12-27 | Scope and sources decided | 7 |

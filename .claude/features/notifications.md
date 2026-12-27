@@ -47,3 +47,4 @@ No WhatsApp or other apps on iPhone XR (needs iOS 27). The automation setup is m
 | Date | Change | Cycle |
 |---|---|---|
 | 2026-12-26 | Planned | 0 |
+| 2026-12-27 | Planned: on/off per source (Calls, Messages, Mail, Other) and quiet hours (D-081) | 7 |

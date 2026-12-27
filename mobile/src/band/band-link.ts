@@ -12,6 +12,10 @@ import { totalSteps } from './protocol/health';
 import { type Battery } from './protocol/messages';
 import { BandApp } from './protocol/alerts';
 import { type BandEvent, BandSession, type OutgoingNotification, type Output, type SetupStage } from './protocol/session';
+import { type BandSettings, type SettingChange } from './protocol/settings';
+import { type WatchFace } from './protocol/faces';
+import { runSettingsTest } from './settings-test';
+import { GOALS } from '../health/goals';
 import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
@@ -38,6 +42,11 @@ export type BandLinkState = {
   savedVersion: number;
   remembered: RememberedBand | null;
   log: LogLine[];
+  /** Cycle 7: what the band last reported (empty until its reply). */
+  bandSettings: BandSettings;
+  faces: WatchFace[] | null;
+  findingBand: boolean;
+  settingsTestRunning: boolean;
 };
 
 const MAX_LOG = 300;
@@ -58,6 +67,10 @@ const initial = (available: boolean): BandLinkState => ({
   savedVersion: 0,
   remembered: null,
   log: [],
+  bandSettings: {},
+  faces: null,
+  findingBand: false,
+  settingsTestRunning: false,
 });
 
 const clock = {
@@ -104,6 +117,9 @@ export function useBandLink(db: HealthDb | null = null) {
   /** When the last health sync happened (any trigger), for background sync (D-065). */
   const lastHealthSync = useRef(0);
   const healthReadyRef = useRef(false);
+  /** Band events awaited by the Settings test (Cycle 7). */
+  const waiters = useRef(new Set<(e: BandEvent) => boolean>());
+  const findTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => flushActivity(), [flushActivity]);
 
@@ -154,6 +170,7 @@ export function useBandLink(db: HealthDb | null = null) {
 
   const handleEvent = useCallback(
     (e: BandEvent) => {
+      for (const w of [...waiters.current]) if (w(e)) waiters.current.delete(w);
       switch (e.type) {
         case 'log':
           addLog(logLine(e));
@@ -216,6 +233,22 @@ export function useBandLink(db: HealthDb | null = null) {
             .catch((err: unknown) => addLog(`save failed, band will resend: ${String(err)}`));
           break;
         }
+        case 'settings':
+          patch({ bandSettings: e.settings });
+          break;
+        case 'faces':
+          patch({ faces: e.faces });
+          break;
+        case 'face-selected':
+          addLog(`watch face ${e.changed ? 'changed to' : 'is'} #${e.wireId}`);
+          setState((st) => ({ ...st, faces: st.faces?.map((f) => ({ ...f, current: f.wireId === e.wireId })) ?? null }));
+          break;
+        case 'goals-result':
+          addLog(`band ${e.accepted ? 'accepted' : 'refused'} the goals`);
+          break;
+        case 'band-goals':
+          addLog(`band goals: ${JSON.stringify(e.goals)}`);
+          break;
         case 'notification-ack':
           addLog(`band ${e.accepted ? 'showed' : 'refused'} notification #${e.seq}`);
           break;
@@ -264,6 +297,8 @@ export function useBandLink(db: HealthDb | null = null) {
           }
         } else if (c.state === 'disconnected' || c.state === 'failed') {
           session.current = null;
+          if (findTimer.current) clearTimeout(findTimer.current);
+          setState((st) => ({ ...st, findingBand: false }));
           healthReadyRef.current = false;
           patch({ connection: c.state, message, setup: null, healthReady: false });
         } else if (c.state === 'write-error') {
@@ -447,8 +482,72 @@ export function useBandLink(db: HealthDb | null = null) {
     apply(fn(s));
   };
 
+  /** Resolve with the first matching band event, or null after `ms` (Settings test). */
+  const waitFor = <T extends BandEvent['type']>(type: T, ms: number, match?: (e: Extract<BandEvent, { type: T }>) => boolean) =>
+    new Promise<Extract<BandEvent, { type: T }> | null>((resolve) => {
+      const w = (e: BandEvent) => {
+        if (e.type !== type || (match && !match(e as Extract<BandEvent, { type: T }>))) return false;
+        clearTimeout(timer);
+        resolve(e as Extract<BandEvent, { type: T }>);
+        return true;
+      };
+      const timer = setTimeout(() => {
+        waiters.current.delete(w);
+        resolve(null);
+      }, ms);
+      waiters.current.add(w);
+    });
+
+  /** A stable id for this phone's goal records on the band (D-080). */
+  const goalsUuid = async (): Promise<string> => {
+    const saved = db ? await getSetting(db, 'goals.uuid') : null;
+    if (saved) return saved;
+    const h = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20)}`;
+    if (db) await setSetting(db, 'goals.uuid', id);
+    return id;
+  };
+
+  const stopFindBand = () => {
+    if (findTimer.current) clearTimeout(findTimer.current);
+    findTimer.current = null;
+    patch({ findingBand: false });
+    if (session.current) apply(session.current.stopFindBand());
+  };
+
   return {
     state,
+    // ------------------------------------------------ band settings (Cycle 7)
+    readBandSettings: () => run((s) => s.requestSettings()),
+    changeSetting: (c: SettingChange) => run((s) => s.changeSetting(c)),
+    loadFaces: () => run((s) => s.requestFaces()),
+    selectFace: (f: WatchFace) => run((s) => s.selectFace(f)),
+    /** Ring the band like a call (D-078); stops by itself after 30 s. */
+    findBand: () => {
+      if (!session.current) return addLog('find my band: band not connected');
+      patch({ findingBand: true });
+      apply(session.current.findBand());
+      if (findTimer.current) clearTimeout(findTimer.current);
+      findTimer.current = setTimeout(stopFindBand, 30_000);
+    },
+    stopFindBand,
+    /** Band lab: change, read back and restore every setting; results in the protocol log (D-084). */
+    runSettingsTest: async () => {
+      if (!session.current) return addLog('settings test: band not connected');
+      if (state.settingsTestRunning) return;
+      patch({ settingsTestRunning: true });
+      try {
+        const uuid = await goalsUuid();
+        await runSettingsTest(
+          { run, waitFor, log: addLog, pause: (ms) => new Promise((r) => setTimeout(r, ms)) },
+          { goals: { steps: GOALS.steps, activeMinutes: GOALS.activeMinutes, uuid } },
+        );
+      } catch (err) {
+        addLog(`TEST stopped: ${String(err)}`);
+      } finally {
+        patch({ settingsTestRunning: false });
+      }
+    },
     scan: () => {
       patch({ devices: [], scanning: true, message: null });
       Fit3Ble?.startScan().catch((e) => addLog(`scan failed: ${String(e)}`));

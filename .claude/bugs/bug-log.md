@@ -120,3 +120,15 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 - Cause: `clerk init` did not install `expo-secure-store`, an optional peer of `@clerk/expo` that `@clerk/expo/token-cache` needs.
 - Fix: `npx expo install expo-secure-store` (adds its config plugin to `app.json`). Checked the other peers Clerk loads for our flows (expo-auth-session, expo-web-browser, expo-constants): all present.
 - Guarded by: `npx expo export --platform ios` must bundle with no errors before any device test (also confirms no `sk_` secret in the bundle).
+
+### BUG-009: Settings test reports BAD although the band took the change
+- Found: 2026-12-27, cycle 7, owner's first Settings test on the iPhone
+- Status: Fixed in code (2026-12-27), waiting for a re-run
+- Feature: [band-settings](../features/band-settings.md)
+- Steps to reproduce: Band lab → Settings test.
+- Expected: each change read back with its new value.
+- Actual: `TEST BAD alwaysOn: set true, read undefined` (also raise/touch to wake, auto brightness, timeout, vibration, sleep and theatre mode). Brightness ended at level 2 instead of 5.
+- Cause: on firmware AZA3 the single read requests (06, 07, 03) are answered with an empty ack (46, 47, 43) and 0b/0d get no reply; only "read all settings" (20) returns values. Fit3-App's single-read parsing doesn't match this band. Brightness: turning auto brightness on and off leaves the level where auto set it.
+- Fix: `readBackRequest` returns read-all (20) for every setting, null for sleep/theatre (checked by eye); the test puts brightness back after the auto-brightness check.
+- Test: `settings.test.ts` "reads back with read-all-settings", "ignores the empty ack"; `session.test.ts` sleep mode sends no read-back.
+
