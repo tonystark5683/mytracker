@@ -56,8 +56,10 @@ Owner (2026-12-27): wants information on the band like other band apps; custom/p
 - 2026-12-27: BUG-014 fixed: steps/heart rate stopped updating in the evening (parsers capped at 128 records; the band sends the whole day in one message). Cap 10,000; tests parse 1,440 records. JS only.
 - 2026-12-27: Owner chose to try the volume slider (D-110): `parseVolumeControl` / `volumeTarget` (Fit3-App actions 1 set, 2 up, 3 down, 4 mute, 5 unmute), session `media-volume` + `setPhoneVolume` (real iPhone volume on the band's 0..16 scale), Swift `Fit3Volume` (hidden MPVolumeView slider, `outputVolume`). Needs the next build. 183 tests, tsc, lint OK.
 
+- 2026-12-27: Owner: no build for now, finish Cycle 8. Code review (high): 5 findings + 2 privacy notes, all fixed (BUG-015). Security review: no vulnerabilities. Feature doc [band-extras](../features/band-extras.md); Today and Band screen docs updated. 183 tests, tsc, lint OK. Still open: one dev build to test volume + the Swift review fixes, then merge to `main`.
+
 ## Test results
 
 - Unit tests:
 - Device checks: dev build 52100793610: weather, find my phone, music buttons, call alert OK (owner, 2026-12-27); volume needs the next build; BUG-014 fix checked (steps match the band).
-- Reviews:
+- Reviews: code review (high) 5 + 2 findings fixed (BUG-015); security review clean (2026-12-27).

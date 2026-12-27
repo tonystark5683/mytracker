@@ -47,3 +47,4 @@ Each change writes to the band and reads back.
 | 2026-12-26 | Designed in the HTML preview |
 | 2026-12-26 | Approved in Midnight Pop style |
 | 2026-12-27 | Built as its own page from Settings (Cycle 7) |
+| 2026-12-27 | Band settings: Weather card (Allow location / Refresh) and Tiles → `band-tiles.tsx` (↑ ↓ Hide / Show, Save, Undo; max 8). Owner checked tiles and weather (Cycle 8, [band-extras](../features/band-extras.md)) |

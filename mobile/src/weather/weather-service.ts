@@ -75,6 +75,8 @@ async function currentCoords(db: HealthDb): Promise<Coords | null> {
       // fall back to the last place below
     }
   }
+  // Location turned off: send nothing to Open-Meteo, not even the last place (review, Cycle 8).
+  if (!perm?.granted) return null;
   const saved = await getSetting(db, COORDS);
   return saved ? (JSON.parse(saved) as Coords) : null;
 }

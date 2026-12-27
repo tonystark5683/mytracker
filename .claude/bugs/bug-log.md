@@ -180,3 +180,17 @@ Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 
 - Cause: `parseStepIntervals` and `parseVitals` stopped after 128 records and then rejected the whole message. The band sends the whole day in one message: ~219 step minutes (58 B each) and ~160 heart-rate records (46 B each) by evening, so every sync after ~128 records saved nothing. Not related to reconnecting; it started once the day had enough records.
 - Fix: cap raised to 10,000 records (`MAX_RECORDS`); the message length ends the loop first. The sleep parser already used 10,000.
 - Test: `health.test.ts` and `vitals.test.ts` parse 1,440 records (a whole day); 180 tests.
+
+### BUG-015: Cycle 8 code review (5 findings + 2 privacy notes)
+- Found: 2026-12-27, cycle 8, `/code-review` (high) on `main...feature/band-extras`; `/security-review`: no vulnerabilities
+- Status: Fixed in code (2026-12-27); the Swift fixes ship with the next build
+- Feature: [band-extras](../features/band-extras.md)
+- Findings and fixes:
+  1. Swift `Fit3Volume`: slider steps in the first 0.1 s could be undone by the late first set. Fix: the delayed block sets the newest wanted value; no second view while one is being set up.
+  2. `outputVolume` can be stale while our audio session is inactive. Fix: activate the session (playback, mix with others) before reading.
+  3. The cached slider step stayed after a burst, so a later move started from an old volume. Fix: cleared when the 400 ms report runs.
+  4. The band's slider started at a fixed 8. Fix: the real volume is given to the session when the health channel is ready.
+  5. Find my phone: a failed audio start left the vibration timer running; a second start added another. Fix: start only when neither sound nor vibration runs.
+  6. (privacy) With location off, saved coordinates still went to Open-Meteo. Fix: no fetch without permission.
+  7. (privacy) The shareable log showed the city (weather line and weather frame). Fix: weather frames show only header + length, no place name in the log line.
+- Test: `session.test.ts` weather log hidden; 183 tests.

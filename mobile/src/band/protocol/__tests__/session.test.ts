@@ -446,9 +446,14 @@ describe('BandSession: weather (Cycle 8)', () => {
       place: { name: 'X', region: '', country: '', timezone: 'UTC' }, updatedMs: 1_800_000_000_000, temperature: 20, feelsLike: 20, high: 21, low: 10,
       yesterdayHigh: 20, yesterdayLow: 9, humidity: 50, windKmh: 5, uvIndex: 2, code: 0, isDay: true, sunrise: 1, sunset: 2, hours: [], days: [],
     };
-    const sent = band.read(s.sendWeather(f));
+    const out2 = s.sendWeather(f);
+    const sent = band.read(out2);
     expect(sent).toHaveLength(1);
     expect(sent[0].startsWith('weather:c1')).toBe(true);
+    // The shareable log hides the place and time zone (review, Cycle 8).
+    const logs = out2.events.filter((e) => e.type === 'log' && e.direction === 'tx');
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({ hex: expect.stringContaining('text hidden') });
   });
 });
 

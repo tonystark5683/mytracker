@@ -20,7 +20,7 @@ final class Fit3PhoneRinger {
   var isRinging: Bool { player != nil }
 
   func start() {
-    guard player == nil else { return }
+    guard player == nil && vibrate == nil else { return } // already ringing (or vibrating only)
     do {
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
@@ -108,29 +108,43 @@ enum Fit3MediaRemote {
 /// background it is an experiment. Main thread only.
 enum Fit3Volume {
   private static var view: MPVolumeView?
+  /// The newest wanted value; a slider set in the 0.1 s after the view is added uses this, never an older one.
+  private static var wanted: Float = 0
+  private static var waiting: [(Bool) -> Void] = []
 
-  /// The iPhone's output volume, 0…1.
-  static var level: Float { AVAudioSession.sharedInstance().outputVolume }
+  /// The iPhone's output volume, 0…1. iOS only keeps this current while our audio session is active, so it is
+  /// activated first (playback, mixed with others: other apps' music keeps playing; same as the keep-alive).
+  static var level: Float {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+    try? session.setActive(true)
+    return session.outputVolume
+  }
 
   /// Sets the volume (0…1). False if there is no window or slider to move.
   static func set(_ value: Float, done: @escaping (Bool) -> Void) {
-    let target = min(1, max(0, value))
+    wanted = min(1, max(0, value))
+    if !waiting.isEmpty { waiting.append(done); return } // the view is still being set up
     if let slider = slider() {
-      slider.value = target
+      slider.value = wanted
       done(true)
       return
     }
     guard let window = keyWindow() else { done(false); return }
     // Off screen and almost transparent: iOS creates the slider once the view is in a window.
+    view?.removeFromSuperview()
     let v = MPVolumeView(frame: CGRect(x: -1000, y: -1000, width: 100, height: 40))
     v.alpha = 0.01
     v.isUserInteractionEnabled = false
     window.addSubview(v)
     view = v
+    waiting = [done]
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-      guard let slider = slider() else { done(false); return }
-      slider.value = target
-      done(true)
+      let callbacks = waiting
+      waiting = []
+      let slider = slider()
+      slider?.value = wanted
+      callbacks.forEach { $0(slider != nil) }
     }
   }
 

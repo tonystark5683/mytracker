@@ -248,6 +248,10 @@ export function useBandLink(db: HealthDb | null = null) {
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
           syncGoalsRef.current(); // goals changed while the band was away go out now (D-080)
           sendWeatherRef.current(3 * 60 * 60_000); // weather on the band without opening it first
+          if (typeof Fit3Ble?.volumeLevel === 'function' && session.current) {
+            // The band's sound slider starts at the iPhone's real volume (D-110).
+            apply(session.current.setPhoneVolume(Fit3Ble.volumeLevel() * VOLUME_STEPS));
+          }
           break;
         case 'health-request-accepted':
           addLog(`band accepted health request #${e.sequence}`);
@@ -680,7 +684,7 @@ export function useBandLink(db: HealthDb | null = null) {
         const now = session.current;
         if (typeof Fit3Ble?.volumeLevel !== 'function') return;
         const actual = Math.round(Fit3Ble.volumeLevel() * VOLUME_STEPS);
-        volumeStep.current = actual;
+        volumeStep.current = null; // the burst is over: the next move starts from the iPhone's real volume
         if (now) apply(now.setPhoneVolume(actual, true));
       };
       if (target === current && cmd.action === 'set' && cmd.value === null) {
@@ -715,7 +719,7 @@ export function useBandLink(db: HealthDb | null = null) {
           if (!forecast) return addLog(`weather not sent (${status})`);
           if (s) {
             apply(s.sendWeather(forecast));
-            addLog(`weather sent: ${Math.round(forecast.temperature)}° ${forecast.place.name}${status === 'ok' ? '' : ` (saved copy, ${status})`}`);
+            addLog(`weather sent: ${Math.round(forecast.temperature)}°${status === 'ok' ? '' : ` (saved copy, ${status})`}`);
           }
         })
         .catch((err: unknown) => addLog(`weather failed: ${String(err)}`));
