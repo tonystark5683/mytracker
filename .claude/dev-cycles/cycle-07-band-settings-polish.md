@@ -83,6 +83,10 @@ Later (not this cycle): heart-rate frequency and high-HR alert from an Android c
 
 - 2026-12-27: Task 8 started: **Today status pill** (D-095) checked by the owner (connected, Bluetooth off); battery chip kept next to the gear (D-097). **Sleep check passed** (D-098): 8 h 09 m and stages match the band. 146 tests.
 
+- 2026-12-27: Design review, automatic pass: colours OK (only white-on-gradient and ring colours fixed), Reduce Motion OK (Reanimated entering animations follow the system setting), touch targets raised to 44 pt (status pill, Segmented), Band lab label 12 → 13 pt; 3 unused starter files removed (D-099).
+- 2026-12-27: Design review of the owner's dark-mode screenshots (Today, Steps, Heart, Sleep, Settings ×3, Band lab). Today, Heart, Settings good. Fixes (owner chose): **Sleep** shows the night + Naps card + total (D-100, BUG-012: a 10:42–13:01 nap was shown as "Last night"); **Steps** today pre-selected + minimum bar (D-101); **Band tab** becomes "Band" with Band settings / Find my band and a collapsed Developer tools card (D-102). Owner checked all three on the iPhone: look good. Committed `6bbaaf3`. 147 tests.
+
+## Test results
 
 - Unit tests:
 - Device checks (iPhone XR + band), with what was seen:
