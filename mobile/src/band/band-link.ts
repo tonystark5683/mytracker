@@ -248,10 +248,9 @@ export function useBandLink(db: HealthDb | null = null) {
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
           syncGoalsRef.current(); // goals changed while the band was away go out now (D-080)
           sendWeatherRef.current(3 * 60 * 60_000); // weather on the band without opening it first
-          if (typeof Fit3Ble?.volumeLevel === 'function' && session.current) {
-            // The band's sound slider starts at the iPhone's real volume (D-110).
-            apply(session.current.setPhoneVolume(Fit3Ble.volumeLevel() * VOLUME_STEPS));
-          }
+          // The band's sound slider starts at the iPhone's real volume (D-110).
+          volumeStep.current = null;
+          volumeRef.current({ action: 'set', value: null });
           break;
         case 'health-request-accepted':
           addLog(`band accepted health request #${e.sequence}`);

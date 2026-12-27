@@ -58,6 +58,11 @@ Owner (2026-12-27): wants information on the band like other band apps; custom/p
 
 - 2026-12-27: Owner: no build for now, finish Cycle 8. Code review (high): 5 findings + 2 privacy notes, all fixed (BUG-015). Security review: no vulnerabilities. Feature doc [band-extras](../features/band-extras.md); Today and Band screen docs updated. 183 tests, tsc, lint OK. Still open: one dev build to test volume + the Swift review fixes, then merge to `main`.
 
+- 2026-12-27: Notifications research (owner: WhatsApp, Teams, Outlook with name + message, quick replies): 4 research tracks, report [research/07](../research/07-iphone-notifications.md). No app can read other apps' notifications on iOS 18.7; band has no ANCS (owner checked). Owner rejected the paid / extra-device / PC / ban-risk routes and work apps (D-111, D-112). Next: missed-call alert + SMS quick replies (D-114).
+- 2026-12-27: Throwaway test (D-113) written: `targets/screen-reader` broadcast-upload extension (`@bacons/apple-targets` 5.0.0; Vision text recognition ~1 frame/s, banner = title next to "now" + up to 2 lines below, app guessed from the icon colour, sent as JSON over 127.0.0.1:47391; no App Group needed), Swift `Fit3BannerListener` (loopback only) → `onBanner` → band-link sends it with the alert switches and quiet hours (log shows only the app). Also fixed a lint error from the review fix (health-ready called `apply` before it was declared; now uses `volumeRef`). 183 tests, tsc, lint OK. Needs the next build.
+
+- 2026-12-27: Owner: screen recording all day would drain the battery → screen-reader test **dropped** and removed (D-113). WhatsApp/Teams/Outlook closed for this iPhone (D-111). Lint fix kept. Next: decode the band's unread health data types (5, 134, 141, 149).
+
 ## Test results
 
 - Unit tests:
