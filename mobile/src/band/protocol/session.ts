@@ -58,6 +58,7 @@ import {
 import { type BandSettings, encodeSettingChange, fullSettingsRequest, parseSettingsReply, readBackRequest, type SettingChange } from './settings';
 import { allFacesRequest, installedFacesRequest, parseFaceSelection, parseFacesReply, selectFaceRequest, type WatchFace } from './faces';
 import { parseTiles, setTilesRequest, type TileLayout, tilesRequest } from './tiles';
+import { type WeatherForecast, weatherRequestKind, weatherResponse } from './weather';
 import { type ActivityGoals, DEFAULT_BAND_CALORIES, goalObservations, goalsRequest, goalsResult, validGoals } from './goals';
 import { parseSleepEpisodes, parseSleepStages, type SleepEpisode, type SleepStageRecord } from './sleep';
 import { parseVitals, type VitalSample } from './vitals';
@@ -95,6 +96,7 @@ export type BandEvent =
   | { type: 'band-goals'; goals: Partial<ActivityGoals> }
   // Cycle 8
   | { type: 'tiles'; tiles: TileLayout }
+  | { type: 'weather-request'; kind: 0 | 1 }
   | { type: 'error'; message: string };
 
 export type Output = { writes: Bytes[]; events: BandEvent[] };
@@ -186,7 +188,10 @@ export class BandSession {
     else if (whole.service === Service.health) this.onHealth(out, whole.message);
     else if (whole.service === Service.notifications) this.onNotifications(out, whole.message);
     else if (whole.service === Service.watchFace) this.onFaces(out, whole.message);
-    else if (whole.service === Service.widgets) {
+    else if (whole.service === Service.weather) {
+      const kind = weatherRequestKind(whole.message);
+      if (kind !== null) out.events.push({ type: 'weather-request', kind });
+    } else if (whole.service === Service.widgets) {
       const tiles = parseTiles(whole.message);
       if (tiles) out.events.push({ type: 'tiles', tiles });
     }
@@ -335,6 +340,20 @@ export class BandSession {
     }
     this.pendingGoals = { goals, uuid, updatedMs };
     if (this.healthReadyAnnounced) this.sendGoals(out);
+    return out;
+  }
+
+  /** Send the weather (answer to the band's request, or after setup). */
+  sendWeather(forecast: WeatherForecast): Output {
+    const out: Output = { writes: [], events: [] };
+    let bytes: Bytes;
+    try {
+      bytes = weatherResponse(forecast);
+    } catch (e) {
+      out.events.push({ type: 'error', message: `Weather not sent: ${(e as Error).message}` });
+      return out;
+    }
+    this.send(out, Service.weather, bytes);
     return out;
   }
 

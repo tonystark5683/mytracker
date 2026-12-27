@@ -51,7 +51,13 @@
         }
       ],
       "expo-sqlite",
-      "./plugins/with-send-to-band-intent"
+      "./plugins/with-send-to-band-intent",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MyTracker uses your location to show the local weather on your band. It is rounded to about 1 km and only sent to the weather service."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

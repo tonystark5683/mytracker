@@ -8,6 +8,7 @@ import { type BandSettings, SCREEN_TIMEOUTS, type SettingChange } from '@/band/p
 import { CalmCard } from '@/components/ui/calm-card';
 import { Segmented } from '@/components/ui/segmented';
 import { Stepper } from '@/components/ui/stepper';
+import { requestWeatherPermission, weatherPermission } from '@/weather/weather-service';
 import { Stagger } from '@/components/ui/stagger';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
 
@@ -137,6 +138,8 @@ export default function BandSettingsScreen() {
         <Text style={[styles.note, { color: t.mute }]}>Faces already on the band. Adding new faces isn&apos;t possible from an iPhone.</Text>
       </CalmCard>
 
+      <WeatherCard />
+
       <CalmCard title="Tiles">
         <Text style={[styles.note, { color: t.mute }]}>
           {band.state.tiles ? `${band.state.tiles.shown.length} shown on the band. Choose which and in what order.` : 'The swipe screens on your band.'}
@@ -161,6 +164,61 @@ export default function BandSettingsScreen() {
       </CalmCard>
       </Stagger>
     </ScrollView>
+  );
+}
+
+/** Weather on the band (D-107): location permission, place, last update, refresh. */
+function WeatherCard() {
+  const t = useMidnightPop();
+  const band = useBand();
+  const { weather, weatherStatus } = band.state;
+  const [perm, setPerm] = useState<'granted' | 'denied' | 'undetermined' | 'needs-build' | null>(null);
+  useEffect(() => {
+    weatherPermission().then(setPerm).catch(() => setPerm(null));
+  }, []);
+  const allow = async () => {
+    const ok = await requestWeatherPermission().catch(() => false);
+    setPerm(ok ? 'granted' : await weatherPermission().catch(() => 'denied' as const));
+    if (ok) band.refreshWeather();
+  };
+  const updated = weather ? new Date(weather.updatedMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+  return (
+    <CalmCard title="Weather on the band">
+      {weather ? (
+        <Text style={[styles.label, { color: t.text }]}>
+          {Math.round(weather.temperature)}°C in {weather.place.name}
+          <Text style={[styles.note, { color: t.mute }]}>{`  · updated ${updated}`}</Text>
+        </Text>
+      ) : null}
+      <Text style={[styles.note, { color: t.mute }]}>
+        {perm === 'granted'
+          ? weatherStatus === 'offline'
+            ? 'No internet for a fresh forecast: the band gets the last one.'
+            : weatherStatus === 'no-location'
+              ? 'No location yet: open MyTracker once outdoors or with Wi-Fi on.'
+              : 'Uses your location (rounded to about 1 km) and Open-Meteo. The band asks every few hours.'
+          : perm === 'needs-build'
+            ? 'Weather comes with the next MyTracker build.'
+            : perm === 'denied'
+            ? 'Location is off for MyTracker. Turn it on in iPhone Settings → MyTracker → Location → While Using.'
+            : 'Allow location so your band can show the local weather.'}
+      </Text>
+      {perm === 'granted' ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={band.refreshWeather}
+          style={({ pressed }) => [styles.button, { backgroundColor: t.card2, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+          <Text style={[styles.buttonText, { color: t.text }]}>Refresh weather</Text>
+        </Pressable>
+      ) : perm === 'undetermined' ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={allow}
+          style={({ pressed }) => [styles.button, { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+          <Text style={[styles.buttonText, { color: t.accentInk }]}>Allow location</Text>
+        </Pressable>
+      ) : null}
+    </CalmCard>
   );
 }
 

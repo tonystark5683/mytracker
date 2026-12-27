@@ -18,6 +18,8 @@ import { type TileLayout } from './protocol/tiles';
 import { runSettingsTest } from './settings-test';
 import { alertDecision, type AlertPrefs, type AlertSource, DEFAULT_ALERT_PREFS, loadAlertPrefs, saveAlertPrefs } from './alert-filter';
 import { GOALS, loadGoals } from '../health/goals';
+import { cachedForecast, forecastForBand, type WeatherStatus } from '../weather/weather-service';
+import type { WeatherForecast } from './protocol/weather';
 import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
 
@@ -49,6 +51,9 @@ export type BandLinkState = {
   faces: WatchFace[] | null;
   /** The band's tiles (Cycle 8), remembered for offline. */
   tiles: TileLayout | null;
+  /** The last forecast sent to (or ready for) the band, and why a fresh one couldn't be had. */
+  weather: WeatherForecast | null;
+  weatherStatus: WeatherStatus | null;
   findingBand: boolean;
   settingsTestRunning: boolean;
   alertPrefs: AlertPrefs;
@@ -75,6 +80,8 @@ const initial = (available: boolean): BandLinkState => ({
   bandSettings: {},
   faces: null,
   tiles: null,
+  weather: null,
+  weatherStatus: null,
   findingBand: false,
   settingsTestRunning: false,
   alertPrefs: DEFAULT_ALERT_PREFS,
@@ -138,6 +145,8 @@ export function useBandLink(db: HealthDb | null = null) {
   /** Goals waiting for the band's answer, as "steps/minutes" (D-080). */
   const goalsInFlight = useRef<string | null>(null);
   const syncGoalsRef = useRef<() => void>(() => {});
+  /** Fetch (or reuse) the forecast and send it to the band (D-107). */
+  const sendWeatherRef = useRef<(maxAgeMs?: number) => void>(() => {});
 
   useEffect(() => () => flushActivity(), [flushActivity]);
 
@@ -225,6 +234,7 @@ export function useBandLink(db: HealthDb | null = null) {
           patch({ healthReady: true });
           addLog(`health channel ready (protocol ${e.protocol ?? '?'})`);
           syncGoalsRef.current(); // goals changed while the band was away go out now (D-080)
+          sendWeatherRef.current(3 * 60 * 60_000); // weather on the band without opening it first
           break;
         case 'health-request-accepted':
           addLog(`band accepted health request #${e.sequence}`);
@@ -264,6 +274,10 @@ export function useBandLink(db: HealthDb | null = null) {
         case 'face-selected':
           addLog(`watch face ${e.changed ? 'changed to' : 'is'} #${e.wireId}`);
           setState((st) => ({ ...st, faces: st.faces?.map((f) => ({ ...f, current: f.wireId === e.wireId })) ?? null }));
+          break;
+        case 'weather-request':
+          addLog(`band asked for weather (${e.kind === 1 ? 'refresh' : 'open'})`);
+          sendWeatherRef.current(e.kind === 1 ? 15 * 60_000 : undefined);
           break;
         case 'tiles':
           patch({ tiles: e.tiles });
@@ -531,6 +545,14 @@ export function useBandLink(db: HealthDb | null = null) {
       .catch(() => {});
   }, [db]);
 
+  // The last forecast, so Today's weather tile has something before the band asks.
+  useEffect(() => {
+    if (!db) return;
+    cachedForecast(db)
+      .then((weather) => weather && setState((st) => (st.weather ? st : { ...st, weather })))
+      .catch(() => {});
+  }, [db]);
+
   // The band's last settings and faces, for the Band settings page while disconnected (D-090).
   useEffect(() => {
     if (!db) return;
@@ -603,6 +625,22 @@ export function useBandLink(db: HealthDb | null = null) {
     }
   };
   useEffect(() => {
+    sendWeatherRef.current = (maxAgeMs?: number) => {
+      if (!db) return;
+      forecastForBand(db, maxAgeMs)
+        .then(({ forecast, status }) => {
+          patch({ weather: forecast, weatherStatus: status });
+          const s = session.current;
+          if (!forecast) return addLog(`weather not sent (${status})`);
+          if (s) {
+            apply(s.sendWeather(forecast));
+            addLog(`weather sent: ${Math.round(forecast.temperature)}° ${forecast.place.name}${status === 'ok' ? '' : ` (saved copy, ${status})`}`);
+          }
+        })
+        .catch((err: unknown) => addLog(`weather failed: ${String(err)}`));
+    };
+  });
+  useEffect(() => {
     syncGoalsRef.current = () => {
       syncGoals().catch(() => {});
     };
@@ -624,6 +662,8 @@ export function useBandLink(db: HealthDb | null = null) {
     changeSetting: (c: SettingChange) => run((s) => s.changeSetting(c)),
     loadFaces: () => run((s) => s.requestFaces()),
     loadTiles: () => run((s) => s.requestTiles()),
+    /** Fresh weather now (Band settings button, after allowing location). */
+    refreshWeather: () => sendWeatherRef.current(0),
     setTiles: (layout: TileLayout) => run((s) => s.setTiles(layout)),
     selectFace: (f: WatchFace) => run((s) => s.selectFace(f)),
     /** Ring the band like a call (D-078); stops by itself after 30 s. */

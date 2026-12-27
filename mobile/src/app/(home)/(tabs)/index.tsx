@@ -12,6 +12,7 @@ import { type TileContent, TodayGrid } from '@/components/today-grid';
 import { Rings } from '@/components/ui/rings';
 import { useGoals } from '@/health/goals';
 import { useServerSync } from '@/sync/server-sync';
+import type { WeatherForecast } from '@/band/protocol/weather';
 import { todaySummary, type TodaySummary } from '@/health/store';
 import { loadTodayTiles, moveTile, saveTodayTiles, TODAY_TILE_NAMES, TODAY_TILES, type TodayTileId } from '@/health/today-tiles';
 import { Font, useMidnightPop } from '@/theme/midnight-pop';
@@ -38,8 +39,7 @@ export default function TodayScreen() {
     setTiles(next);
     saveTodayTiles(db, next).catch(() => {});
   };
-  // Weather joins once Cycle 8 weather is built.
-  const available = TODAY_TILES.filter((id) => id !== 'weather');
+  const available = TODAY_TILES;
   const [day, setDay] = useState<TodaySummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -139,7 +139,7 @@ export default function TodayScreen() {
           <TodayGrid
             tiles={tiles}
             editing={editing}
-            content={(id) => tileContent(id, day, battery, GOALS)}
+            content={(id) => tileContent(id, day, battery, GOALS, band.state.weather)}
             onStartEdit={() => setEditing(true)}
             onMove={(from, to) => changeTiles(moveTile(tiles, from, to))}
             onRemove={(id) => changeTiles(tiles.filter((x) => x !== id))}
@@ -204,6 +204,7 @@ function tileContent(
   day: TodaySummary | null,
   battery: { percent: number; charging: boolean } | null,
   goals: { steps: number; activeMinutes: number },
+  weather: WeatherForecast | null,
 ): TileContent {
   switch (id) {
     case 'heart':
@@ -233,8 +234,24 @@ function tileContent(
     case 'sleep':
       return { title: 'Sleep', value: day?.sleep ? hm(day.sleep.minutes) : '—', unit: '', note: day?.sleep ? 'last night' : 'No sleep yet', href: '/sleep' };
     case 'weather':
-      return { title: 'Weather', value: '—', unit: '', note: 'coming soon' };
+      return weather
+        ? { title: weather.place.name, value: String(Math.round(weather.temperature)), unit: '°C', note: `${Math.round(weather.high)}° / ${Math.round(weather.low)}° · ${weatherWord(weather.code)}` }
+        : { title: 'Weather', value: '—', unit: '', note: 'Turn on in Band settings' };
   }
+}
+
+/** A short word for a WMO weather code. */
+function weatherWord(code: number): string {
+  if (code === 0) return 'clear';
+  if (code <= 2) return 'partly cloudy';
+  if (code === 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 51 && code <= 67) return 'rain';
+  if (code >= 71 && code <= 77) return 'snow';
+  if (code >= 80 && code <= 82) return 'showers';
+  if (code >= 85 && code <= 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'cloudy';
 }
 
 const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('en-US'));

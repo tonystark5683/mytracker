@@ -397,3 +397,18 @@ describe('BandSession: tiles (Cycle 8)', () => {
   });
 });
 
+describe('BandSession: weather (Cycle 8)', () => {
+  it('reports the band asking for weather and sends the reply', () => {
+    const { band, s } = readySession();
+    const out = feed(s, band.frames(Service.weather, fromHex('010101')));
+    expect(events(out, 'weather-request')).toEqual([{ type: 'weather-request', kind: 1 }]);
+    const f = {
+      place: { name: 'X', region: '', country: '', timezone: 'UTC' }, updatedMs: 1_800_000_000_000, temperature: 20, feelsLike: 20, high: 21, low: 10,
+      yesterdayHigh: 20, yesterdayLow: 9, humidity: 50, windKmh: 5, uvIndex: 2, code: 0, isDay: true, sunrise: 1, sunset: 2, hours: [], days: [],
+    };
+    const sent = band.read(s.sendWeather(f));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].startsWith('weather:c1')).toBe(true);
+  });
+});
+
