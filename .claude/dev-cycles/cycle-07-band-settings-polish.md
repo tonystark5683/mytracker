@@ -86,12 +86,13 @@ Later (not this cycle): heart-rate frequency and high-HR alert from an Android c
 - 2026-12-27: Design review, automatic pass: colours OK (only white-on-gradient and ring colours fixed), Reduce Motion OK (Reanimated entering animations follow the system setting), touch targets raised to 44 pt (status pill, Segmented), Band lab label 12 → 13 pt; 3 unused starter files removed (D-099).
 - 2026-12-27: Design review of the owner's dark-mode screenshots (Today, Steps, Heart, Sleep, Settings ×3, Band lab). Today, Heart, Settings good. Fixes (owner chose): **Sleep** shows the night + Naps card + total (D-100, BUG-012: a 10:42–13:01 nap was shown as "Last night"); **Steps** today pre-selected + minimum bar (D-101); **Band tab** becomes "Band" with Band settings / Find my band and a collapsed Developer tools card (D-102). Owner checked all three on the iPhone: look good. Committed `6bbaaf3`. 147 tests.
 - 2026-12-27: Task 9 animation pass (D-103): `components/ui/stagger.tsx` (children rise in, soft spring, 60 ms stagger, off under Reduce Motion) on Steps, Heart, Sleep, Settings, Band settings, Band; calm buttons, face chips and stepper buttons shrink when pressed. Sleep stages already wipe in. 147 tests, tsc, lint clean, bundle builds. Owner: animations feel smooth.
+- 2026-12-27: Task 12 reviews: `/code-review` high on the Cycle 7 range found 6 issues (BUG-013), all fixed; `/security-review`: no vulnerabilities (hasOwnProperty hardening applied). 148 tests, tsc, lint clean.
 
 ## Test results
 
 - Unit tests:
 - Device checks (iPhone XR + band), with what was seen:
-- `/code-review` findings and fixes:
+- `/code-review` findings and fixes: BUG-013 (6 findings, all fixed); security review clean.
 
 ## Docs updated
 

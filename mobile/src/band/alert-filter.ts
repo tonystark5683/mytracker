@@ -35,9 +35,12 @@ export function inQuietHours(q: AlertPrefs['quiet'], now: Date): boolean {
 
 export type AlertDecision = { send: true } | { send: false; reason: string };
 
-/** Calls are switched by the separate "Call alerts" setting (BUG-007), so 'phone' always passes here. */
-export function alertDecision(source: AlertSource, prefs: AlertPrefs, now: Date): AlertDecision {
-  if (source === 'phone') return { send: true };
+/**
+ * 'phone' (a Shortcut sending as Phone) follows the "Call alerts" switch and, like real calls, isn't
+ * silenced by quiet hours (D-092). Real calls (CallKit) don't come through here.
+ */
+export function alertDecision(source: AlertSource, prefs: AlertPrefs, now: Date, callAlertsOn = true): AlertDecision {
+  if (source === 'phone') return callAlertsOn ? { send: true } : { send: false, reason: 'Call alerts are off' };
   if (!prefs[source]) return { send: false, reason: `${source === 'other' ? 'Other' : source === 'mail' ? 'Mail' : 'Messages'} alerts are off` };
   if (inQuietHours(prefs.quiet, now)) return { send: false, reason: 'quiet hours' };
   return { send: true };

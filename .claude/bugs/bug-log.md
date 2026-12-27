@@ -158,3 +158,16 @@ Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 
 - Fix: `sleepDay` returns the longest episode as the night (with stages), the others as naps, and the day total (same as Today).
 - Test: `detail.test.ts` night + nap.
 
+### BUG-013: Cycle 7 code review (6 findings)
+- Found: 2026-12-27, cycle 7, `/code-review` (high) on `feature/backend-ipad...feature/band-settings`; security review: no vulnerabilities
+- Status: Fixed (2026-12-27); the two Swift fixes ship with the final build (D-096)
+- Findings and fixes:
+  1. Band settings page said "didn't confirm" 6 s after a confirmed change. Fix: a timeout counts only if the band hasn't reported since the change.
+  2. Swift `reconnectAfterDrop` could stay set (Bluetooth off, failed connect) and hide a later real disconnect. Fix: drop-and-reconnect only for a live link; flag cleared on Bluetooth off, failed connect and normal connect.
+  3. Swift: with two ringing calls, ending the newer one lost the older one on the band. Fix: calls kept in order; the newest still-ringing call is shown again.
+  4. Forget this band kept the old band's settings, faces and "goals sent" marker, so a new band never got the goals. Fix: `clearBandData` on forget and when a different band is remembered.
+  5. A Shortcut sent as Phone ignored the Call alerts switch. Fix: `alertDecision(..., callAlertsOn)`; quiet hours still don't apply to it (like calls, D-092).
+  6. A goal change made while the band was answering the previous one was never sent. Fix: retry after the band's answer or the 15 s timeout; in-flight cleared on disconnect.
+- Security note applied: Shortcuts app names are checked with hasOwnProperty, not `in`.
+- Test: `alert-filter.test.ts` "Shortcut sent as Phone"; 148 tests.
+

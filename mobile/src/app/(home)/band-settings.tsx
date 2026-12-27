@@ -175,7 +175,10 @@ function usePendingSettings(fromBand: BandSettings, send: (c: SettingChange) => 
     if (waiting) {
       (shown as Record<Key, unknown>)[k] = p.value;
       saving = true;
-    } else if (p.expired || (fromBand[k] !== undefined && fromBand[k] !== p.value)) failed = true;
+    } else if (p.base === fromBand ? p.expired : fromBand[k] !== undefined && fromBand[k] !== p.value) {
+      // No report since the change and 6 s passed, or the band reported a different value.
+      failed = true;
+    }
   }
 
   const change = (c: SettingChange) => {

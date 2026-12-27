@@ -41,6 +41,11 @@ describe('which alerts reach the band (D-081, D-092)', () => {
     expect(alertDecision('phone', p, at(1)).send).toBe(true);
     expect(alertDecision('messages', p, at(9)).send).toBe(true);
   });
+
+  it('a Shortcut sent as Phone follows the Call alerts switch (review finding)', () => {
+    expect(alertDecision('phone', DEFAULT_ALERT_PREFS, at(12), false)).toEqual({ send: false, reason: 'Call alerts are off' });
+    expect(alertDecision('phone', DEFAULT_ALERT_PREFS, at(12), true).send).toBe(true);
+  });
 });
 
 describe('stored preferences', () => {

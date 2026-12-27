@@ -162,10 +162,12 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       self.emit("onConnection", ["state": "connecting"])
       // A link left over from before (e.g. a JavaScript reload in the dev build) gets no new handshake
       // from the band: drop it first and connect again when iOS reports it gone (BUG-011).
-      if p.state == .connected || p.state == .connecting {
+      // A pending (.connecting) request is already a new link, so only a live one is dropped.
+      if p.state == .connected {
         self.reconnectAfterDrop = p.identifier
         m.cancelPeripheralConnection(p)
       } else {
+        self.reconnectAfterDrop = nil
         m.connect(p, options: nil)
       }
     }
@@ -219,6 +221,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
       scanIfReady()
     } else if peripheral != nil {
       // iOS drops every link here without calling didDisconnectPeripheral.
+      reconnectAfterDrop = nil
       reset()
       peripheral = nil
       emit("onConnection", ["state": "disconnected", "message": "Bluetooth is \(Fit3Link.name(of: central.state))"])
@@ -245,6 +248,7 @@ private final class Fit3Link: NSObject, CBCentralManagerDelegate, CBPeripheralDe
 
   func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
     guard isCurrent(peripheral) else { return }
+    reconnectAfterDrop = nil
     emit("onConnection", ["state": "failed", "message": error?.localizedDescription ?? "Could not connect"])
     reset()
   }

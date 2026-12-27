@@ -10,6 +10,8 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
   /// Every incoming call iOS reports, and whether it was answered. Several can exist at once
   /// (BUG-010: a call during a WhatsApp call was ignored because only one call was tracked).
   private var incoming: [UUID: Bool] = [:]
+  /// Incoming calls in the order they started ringing.
+  private var order: [UUID] = []
   /// The call the band is showing: the newest ringing one. Only its answer/end reaches the band.
   private var bandCall: UUID?
   private let emit: (String) -> Void
@@ -17,6 +19,7 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
   var enabled = false {
     didSet {
       incoming = [:]
+      order = []
       bandCall = nil
     }
   }
@@ -34,6 +37,7 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
       // A new incoming call rings on the band, even while another call is going on.
       if incoming[call.uuid] == nil {
         incoming[call.uuid] = false
+        order.append(call.uuid)
         bandCall = call.uuid
         if enabled { emit("ringing") }
       }
@@ -43,9 +47,15 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
     let shown = call.uuid == bandCall
     if call.hasEnded {
       incoming.removeValue(forKey: call.uuid)
+      order.removeAll { $0 == call.uuid }
       if shown {
         bandCall = nil
         if enabled { emit(wasAnswered ? "ended" : "missed") }
+        // Another call is still ringing (the newest one): show it on the band again.
+        if let next = order.last(where: { incoming[$0] == false }) {
+          bandCall = next
+          if enabled { emit("ringing") }
+        }
       }
     } else if call.hasConnected && !wasAnswered {
       incoming[call.uuid] = true
