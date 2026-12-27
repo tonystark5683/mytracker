@@ -204,6 +204,9 @@ export type StepInterval = {
   durationMs: number;
 };
 
+/** A day has 1,440 minutes; the message length ends the loop first (BUG-014: a 128 cap dropped evening syncs). */
+const MAX_RECORDS = 10_000;
+
 const PEDOMETER_FIELDS = [5, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23];
 
 /** SYNC_DATA type 7: 82 <n> E0 <seq LE16> 07 then records. Null if not a valid step message. */
@@ -211,7 +214,7 @@ export function parseStepIntervals(message: Bytes): StepInterval[] | null {
   if (message.length < 8 || message[0] !== 0x82 || message[2] !== E0_SEQUENCE || message[5] !== HealthDataType.steps) return null;
   const out: StepInterval[] = [];
   let i = 6;
-  for (let n = 0; n < 128; n++) {
+  for (let n = 0; n < MAX_RECORDS; n++) {
     if (i >= message.length) return out.length ? out : null;
     const more = message[i++];
     if (more > 1) return null;

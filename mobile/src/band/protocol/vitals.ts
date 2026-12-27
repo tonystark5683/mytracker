@@ -83,13 +83,16 @@ function parseRecord(type: number, b: Bytes, start: number, end: number): VitalS
   };
 }
 
+/** A day has 1,440 minutes; the message length ends the loop first (BUG-014: a 128 cap dropped evening syncs). */
+const MAX_RECORDS = 10_000;
+
 /** SYNC_DATA (`82 … E0 <seq> <type>`) of type 10, 16, 19 or 112 → samples, or null if not one / malformed. */
 export function parseVitals(message: Bytes): VitalSample[] | null {
   if (message.length < 12 || message[0] !== 0x82 || message[2] !== 0xe0 || !VITAL_TYPES.has(message[5])) return null;
   const type = message[5];
   const out: VitalSample[] = [];
   let o = 6;
-  for (let n = 0; n < 128; n++) {
+  for (let n = 0; n < MAX_RECORDS; n++) {
     if (o + 5 > message.length) return null;
     const more = message[o++];
     if (more > 1) return null;

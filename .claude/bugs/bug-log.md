@@ -171,3 +171,12 @@ Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 
 - Security note applied: Shortcuts app names are checked with hasOwnProperty, not `in`.
 - Test: `alert-filter.test.ts` "Shortcut sent as Phone"; 148 tests.
 
+
+### BUG-014: Steps, calories and heart rate stop updating in the evening
+- Found: 2026-12-27, cycle 8, owner on the iPhone (dev build run 52100793610): "when the band reconnected the steps and other things are not updating"
+- Status: Fixed (2026-12-27); owner checked after a reload: steps match the band
+- Feature: [health-data](../features/health-data.md)
+- Actual: Today stayed at 591 steps; Band page "Steps today —" although the log showed type 7 (12,735 B) and type 10 (7,347 B) arriving on every sync.
+- Cause: `parseStepIntervals` and `parseVitals` stopped after 128 records and then rejected the whole message. The band sends the whole day in one message: ~219 step minutes (58 B each) and ~160 heart-rate records (46 B each) by evening, so every sync after ~128 records saved nothing. Not related to reconnecting; it started once the day had enough records.
+- Fix: cap raised to 10,000 records (`MAX_RECORDS`); the message length ends the loop first. The sleep parser already used 10,000.
+- Test: `health.test.ts` and `vitals.test.ts` parse 1,440 records (a whole day); 180 tests.

@@ -52,6 +52,17 @@ describe('parseVitals (types 10, 16, 19, 112)', () => {
     expect(parseVitals(packet(10, field(1, time(now)), field(99, [1])))).toBeNull();
   });
 
+  it('parses a whole day of heart-rate records in one message (BUG-014: 128-record cap)', () => {
+    const parts: (number[] | Uint8Array)[] = [[0x82, 3, 0xe0, 1, 0, 10]];
+    for (let m = 0; m < 1440; m++) {
+      const record = [...field(1, time(now + m * 60_000)), ...field(2, time(now + m * 60_000))].flat();
+      parts.push([m === 1439 ? 0 : 1], le32(record.length), record);
+    }
+    const r = parseVitals(concat(...parts));
+    expect(r).not.toBeNull();
+    expect(r!.length).toBe(1440);
+  });
+
   it('ignores other data types', () => {
     expect(parseVitals(packet(7, field(1, time(now))))).toBeNull();
   });

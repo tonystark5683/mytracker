@@ -95,6 +95,14 @@ describe('step records', () => {
     expect(totalSteps(known.values())).toBe(110);
   });
 
+  it('parses a whole day of minutes in one message (BUG-014: 128-record cap dropped evening syncs)', () => {
+    const day = Array.from({ length: 1440 }, (_, m) => ({ start1990s: minute(m), steps: 1 }));
+    const iv = parseStepIntervals(stepMessage(9, day));
+    expect(iv).not.toBeNull();
+    expect(iv!.length).toBe(1440);
+    expect(totalSteps(iv!)).toBe(1440);
+  });
+
   it('rejects impossible values instead of guessing', () => {
     expect(parseStepIntervals(stepMessage(9, [{ start1990s: minute(0), steps: 200_000 }]))).toBeNull();
     expect(parseStepIntervals(fromHex('8202e0092705'))).toBeNull();
