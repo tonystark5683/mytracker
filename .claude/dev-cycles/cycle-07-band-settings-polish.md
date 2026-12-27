@@ -42,7 +42,7 @@ Sources: yuriyurin/Fit3-App `Fit3SettingsCodec.kt`, `Fit3ActivityGoalCodec.kt` a
 - [x] Alert switches (Calls, Messages, Mail, Other) and quiet hours block alerts as set (Messages + quiet hours verified 2026-12-27).
 - [ ] Design and animation pass done on every screen, dark and light, Reduce Motion checked.
 - [ ] A day's battery use read and acceptable to the owner.
-- [ ] Sleep check (D-054) and call test (D-069) done on the band. Call test passed (D-085); sleep check still open.
+- [x] Sleep check (D-054) and call test (D-069) done on the band: call test D-085, sleep check D-098.
 - [ ] Tests, typecheck, lint pass; code and security reviews done; docs and learning.html updated.
 
 ## Plan (approved by owner on 2026-12-27)
@@ -81,7 +81,8 @@ Later (not this cycle): heart-rate frequency and high-HR alert from an Android c
 - 2026-12-27: **Band settings page verified on the iPhone by the owner:** brightness, watch face switch, **always-on display** (stays on after lowering the wrist), Daily goals change updated the band. Tasks 5 and 6 done. Committed `469f2de`.
 - 2026-12-27: Task 7: `band/alert-filter.ts` (Messages/Mail/Other switches, quiet hours across midnight, calls still ring; D-092 to D-094), Shortcuts requests filtered in `band-link`, switches + From/Until in Settings → Alerts on the band. **Owner verified: Messages switch and quiet hours work.** Caller name can't be shown (iOS never tells apps). Error log entry = Fast Refresh mid-edit (bug-log note). BUG-010 (call during a WhatsApp call) and BUG-011 (stale link after a dev reload) fixed in Swift, ship with the final build (D-096). Today status pill decided (D-095). Committed `f2c2753`. 142 tests.
 
-## Test results
+- 2026-12-27: Task 8 started: **Today status pill** (D-095) checked by the owner (connected, Bluetooth off); battery chip kept next to the gear (D-097). **Sleep check passed** (D-098): 8 h 09 m and stages match the band. 146 tests.
+
 
 - Unit tests:
 - Device checks (iPhone XR + band), with what was seen:

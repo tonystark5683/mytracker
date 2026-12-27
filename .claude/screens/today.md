@@ -53,3 +53,5 @@ Pull down to sync; tap a card to open its detail screen.
 | 2026-12-26 | Designed in the HTML preview |
 | 2026-12-26 | Approved in Midnight Pop style |
 | 2026-12-26 | Built with real data from the phone's store (Cycle 2) |
+| 2026-12-27 | Band status pill under the greeting replaces the battery chip and status line (D-095): ● connected · battery · synced X ago (tap → Band settings); pulsing dot while connecting; ○ not connected · tap to reconnect; Bluetooth off; no band yet → Band tab. `components/band-status-pill.tsx`, text in `band/pill-info.ts` (tested) |
+| 2026-12-27 | Battery chip back next to the gear; pill without battery (D-097). Owner checked pill: connected and Bluetooth-off states |

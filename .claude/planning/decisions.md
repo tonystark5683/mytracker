@@ -100,4 +100,5 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-094 | 2026-12-27 | Alert switches (Calls, Messages, Mail, Other) and quiet hours go in Settings → Alerts on the band | Next to the existing alert switches | Owner (Claude recommended) | Final |
 | D-095 | 2026-12-27 | Today shows a small band status pill at the top (connected + battery, or "not connected, tap to reconnect") | The owner shouldn't need the Band tab to see the connection | Owner (Claude recommended) | Final |
 | D-096 | 2026-12-27 | Swift fixes BUG-010 (call during a call) and BUG-011 (reload reconnect) wait for the final build | Keeps D-076; workaround: swipe the app away and reopen after a Reload | Owner (Claude recommended) | Final |
-
+| D-097 | 2026-12-27 | Today keeps the battery chip (dot + %) next to the gear; the status pill shows connection and last sync only | Owner liked the chip; no battery shown twice | Owner | Final |
+| D-098 | 2026-12-27 | Sleep check (D-054) passed: the app's sleep (8 h 09 m) and stages match the band | Seen by the owner | Owner | Final |

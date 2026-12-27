@@ -6,6 +6,7 @@ import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useBand } from '@/band/band-link';
+import { BandStatusPill } from '@/components/band-status-pill';
 import { PopHero } from '@/components/ui/pop-hero';
 import { PunchTile } from '@/components/ui/punch-tile';
 import { Rings } from '@/components/ui/rings';
@@ -24,7 +25,7 @@ export default function TodayScreen() {
   const db = useSQLiteContext();
   const band = useBand();
   const { syncNow } = useServerSync();
-  const { savedVersion, connection, healthReady, remembered, battery, lastSyncAt } = band.state;
+  const { savedVersion, battery } = band.state;
   const [day, setDay] = useState<TodaySummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -53,7 +54,6 @@ export default function TodayScreen() {
     setTimeout(() => setRefreshing(false), 1200);
   };
 
-  const status = statusLine({ connection, healthReady, remembered: !!remembered, lastSyncAt });
   const sleep = day?.sleep;
 
   return (
@@ -68,8 +68,11 @@ export default function TodayScreen() {
             </Text>
             <Text style={[styles.sub, { color: t.mute }]}>{dateLine()}</Text>
           </View>
+          {/* Battery chip next to the gear (owner's choice, kept with the status pill). */}
           {battery ? (
-            <View style={[styles.chip, { backgroundColor: t.card, borderColor: t.line }]} accessibilityLabel={`Band battery ${battery.percent} percent`}>
+            <View
+              style={[styles.chip, { backgroundColor: t.card, borderColor: t.line }]}
+              accessibilityLabel={`Band battery ${battery.percent} percent${battery.charging ? ', charging' : ''}`}>
               <View style={[styles.dot, { backgroundColor: t.accent }]} />
               <Text style={[styles.chipText, { color: t.text }]}>{battery.percent}%</Text>
             </View>
@@ -84,9 +87,7 @@ export default function TodayScreen() {
           </Pressable>
         </View>
 
-        <Text style={[styles.status, { color: t.mute }]} accessibilityLiveRegion="polite">
-          {status}
-        </Text>
+        <BandStatusPill state={band.state} onReconnect={band.sync} />
 
         <Animated.View entering={FadeInDown.springify().damping(18)}>
           <PopHero>
@@ -166,21 +167,10 @@ function Tile({ index, title, value, unit, note, inverted, href }: { index: numb
   );
 }
 
-function statusLine(s: { connection: string; healthReady: boolean; remembered: boolean; lastSyncAt: number | null }): string {
-  if (s.connection === 'ready' && s.healthReady) return s.lastSyncAt ? `Band connected · synced ${ago(s.lastSyncAt)}` : 'Band connected · syncing…';
-  if (s.connection === 'ready' || s.connection === 'connected') return 'Band connected · setting up…';
-  if (s.connection === 'connecting') return 'Connecting to your band…';
-  if (!s.remembered) return 'No band yet: connect it once in the Band tab';
-  return 'Band not connected · pull down to try again';
-}
 
 const fmt = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('en-US'));
 const hm = (min: number) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
 const at = (ms: number) => `at ${new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-function ago(ms: number): string {
-  const min = Math.round((Date.now() - ms) / 60_000);
-  return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
-}
 function greeting(): string {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -199,7 +189,6 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: Font.bold, fontSize: 14, fontVariant: ['tabular-nums'] },
   gear: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   gearIcon: { fontSize: 20 },
-  status: { fontFamily: Font.medium, fontSize: 13, marginTop: -6 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   heroLabels: { flex: 1, gap: 8 },
   heroLabel: { fontFamily: Font.semibold, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
