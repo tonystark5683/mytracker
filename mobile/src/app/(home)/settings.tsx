@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { useBand } from '@/band/band-link';
+import { type AlertPrefs, hhmm } from '@/band/alert-filter';
 import { CalmCard } from '@/components/ui/calm-card';
 import { GOAL_STEPS, type Goals, useGoals } from '@/health/goals';
 import { Stepper } from '@/components/ui/stepper';
@@ -128,10 +129,28 @@ function AlertsCard() {
   const band = useBand();
   const calls = useSettingSwitch('alerts.calls', true, band.setCallAlerts);
   const keepAlive = useSettingSwitch('alerts.keepAlive', false, band.setKeepAlive);
+  const prefs = band.state.alertPrefs;
+  const setPrefs = (p: AlertPrefs) => band.setAlertPrefs(p);
+  const setQuiet = (k: 'startMin' | 'endMin', v: number) => setPrefs({ ...prefs, quiet: { ...prefs.quiet, [k]: v } });
   return (
     <CalmCard title="Alerts on the band">
       <Button label="Send a test buzz" onPress={band.testBuzz} />
       <ToggleRow label="Call alerts" hint="Band shows 'Incoming call' (iOS hides who's calling)" value={calls.value} onChange={calls.set} />
+      <ToggleRow label="Messages" hint="From your Messages automation in Shortcuts" value={prefs.messages} onChange={(v) => setPrefs({ ...prefs, messages: v })} />
+      <ToggleRow label="Mail" hint="From your Mail automation in Shortcuts" value={prefs.mail} onChange={(v) => setPrefs({ ...prefs, mail: v })} />
+      <ToggleRow label="Other" hint="Any other Shortcut that uses Send to band" value={prefs.other} onChange={(v) => setPrefs({ ...prefs, other: v })} />
+      <ToggleRow
+        label="Quiet hours"
+        hint={`Messages, Mail and Other stay off the band ${hhmm(prefs.quiet.startMin)}–${hhmm(prefs.quiet.endMin)}. Calls still ring.`}
+        value={prefs.quiet.on}
+        onChange={(v) => setPrefs({ ...prefs, quiet: { ...prefs.quiet, on: v } })}
+      />
+      {prefs.quiet.on ? (
+        <>
+          <Stepper label="From" value={prefs.quiet.startMin} display={hhmm(prefs.quiet.startMin)} min={0} max={23 * 60 + 30} step={30} onChange={(v) => setQuiet('startMin', v)} />
+          <Stepper label="Until" value={prefs.quiet.endMin} display={hhmm(prefs.quiet.endMin)} min={0} max={23 * 60 + 30} step={30} onChange={(v) => setQuiet('endMin', v)} />
+        </>
+      ) : null}
       <ToggleRow
         label="Keep running for call alerts"
         hint="Calls reach the band only while MyTracker runs. This keeps it running in the background with silent audio, which uses more battery."

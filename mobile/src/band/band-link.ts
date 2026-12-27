@@ -15,6 +15,7 @@ import { type BandEvent, BandSession, type OutgoingNotification, type Output, ty
 import { type BandSettings, type SettingChange } from './protocol/settings';
 import { type WatchFace } from './protocol/faces';
 import { runSettingsTest } from './settings-test';
+import { alertDecision, type AlertPrefs, type AlertSource, DEFAULT_ALERT_PREFS, loadAlertPrefs, saveAlertPrefs } from './alert-filter';
 import { GOALS, loadGoals } from '../health/goals';
 import { BackgroundCounter, shouldBackgroundSync } from '../health/bg-counter';
 import { addActivity, getSetting, type HealthDb, saveRecords, setSetting } from '../health/store';
@@ -47,6 +48,7 @@ export type BandLinkState = {
   faces: WatchFace[] | null;
   findingBand: boolean;
   settingsTestRunning: boolean;
+  alertPrefs: AlertPrefs;
 };
 
 const MAX_LOG = 300;
@@ -71,6 +73,7 @@ const initial = (available: boolean): BandLinkState => ({
   faces: null,
   findingBand: false,
   settingsTestRunning: false,
+  alertPrefs: DEFAULT_ALERT_PREFS,
 });
 
 const clock = {
@@ -344,6 +347,8 @@ export function useBandLink(db: HealthDb | null = null) {
   // Shortcuts requests that arrive while the band isn't connected wait here (2 min, like the
   // session's own queue) and are sent once the band is ready (BUG-007).
   const waitingShortcuts = useRef<{ at: number; r: ShortcutRequest }[]>([]);
+  /** Alert switches and quiet hours (D-081, D-092 to D-094). */
+  const alertPrefs = useRef<AlertPrefs>(DEFAULT_ALERT_PREFS);
   const sendShortcuts = useCallback(() => {
     const s = session.current;
     if (!s) return;
@@ -351,7 +356,13 @@ export function useBandLink(db: HealthDb | null = null) {
     const fresh = waitingShortcuts.current.filter((w) => now - w.at <= 2 * 60_000);
     waitingShortcuts.current = [];
     for (const { r } of fresh) {
-      const kind = BandApp[r.app ?? 'messages'] ?? BandApp.messages;
+      const source: AlertSource = r.app && r.app in BandApp ? r.app : 'messages';
+      const decision = alertDecision(source, alertPrefs.current, new Date());
+      if (!decision.send) {
+        addLog(`shortcut not sent (${decision.reason})`);
+        continue;
+      }
+      const kind = BandApp[source];
       addLog(`shortcut → band: ${kind.appName}`);
       apply(s.sendNotification({ ...kind, title: r.title || kind.appName, body: r.message ?? '' }));
     }
@@ -486,6 +497,16 @@ export function useBandLink(db: HealthDb | null = null) {
     });
     return () => sub.remove();
   }, [flushActivity]);
+
+  useEffect(() => {
+    if (!db) return;
+    loadAlertPrefs(db)
+      .then((p) => {
+        alertPrefs.current = p;
+        setState((st) => ({ ...st, alertPrefs: p }));
+      })
+      .catch(() => {});
+  }, [db]);
 
   // The band's last settings and faces, for the Band settings page while disconnected (D-090).
   useEffect(() => {
@@ -643,6 +664,12 @@ export function useBandLink(db: HealthDb | null = null) {
       Fit3Ble?.setCallAlerts(on);
       if (session.current) apply(session.current.setCallAlerts(on));
       if (db) setSetting(db, 'alerts.calls', on ? '1' : '0').catch(() => {});
+    },
+    /** Settings → Alerts on the band: per-source switches and quiet hours (D-094). */
+    setAlertPrefs: (p: AlertPrefs) => {
+      alertPrefs.current = p;
+      patch({ alertPrefs: p });
+      if (db) saveAlertPrefs(db, p).catch(() => {});
     },
     setKeepAlive: (on: boolean) => {
       Fit3Ble?.setKeepAlive(on);

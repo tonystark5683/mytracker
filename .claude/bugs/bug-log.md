@@ -132,3 +132,20 @@ One entry per bug. Newest at the top. Keep fixed bugs: they explain why code loo
 - Fix: `readBackRequest` returns read-all (20) for every setting, null for sleep/theatre (checked by eye); the test puts brightness back after the auto-brightness check.
 - Test: `settings.test.ts` "reads back with read-all-settings", "ignores the empty ack"; `session.test.ts` sleep mode sends no read-back.
 
+### BUG-010: A call during another call (WhatsApp) doesn't reach the band
+- Found: 2026-12-27, cycle 7, owner on a WhatsApp call got a phone call; the band showed nothing
+- Status: Fixed in Swift (2026-12-27); **needs a new build** to reach the phone (builds at the end, D-076)
+- Feature: [call-alerts](../features/call-alerts.md)
+- Cause: `Fit3CallMonitor` tracked one call (`ringing`). An answered incoming WhatsApp call (CallKit) stayed in it until it ended, so the next incoming call was ignored. (The band may also have been disconnected then, see BUG-011.)
+- Fix: track every incoming call (`incoming[uuid] = answered`); the newest ringing call is the one the band shows (`bandCall`); only its answer/end/missed goes to the band, so ending the WhatsApp call doesn't stop the new call ringing.
+- Test: Swift has no unit tests here; device check after the next build: be on a WhatsApp call, get a phone call → band rings.
+
+### BUG-011: After a reload in the dev build the band shows "not connected" and doesn't come back
+- Found: 2026-12-27, cycle 7 (twice); swiping the app away and reopening fixes it
+- Status: Fixed in Swift (2026-12-27); **needs a new build**. Only the dev build reloads JavaScript; the Release build is not affected in normal use.
+- Cause (likely): the reload restarts JavaScript but the native Bluetooth link stays up. The app's reconnect calls `connect` on a peripheral that is already connected; the band sends its handshake only on a new connection, so setup never starts.
+- Fix: `connect` drops a link that is still connected/connecting and connects again when iOS reports it gone (`reconnectAfterDrop`); Disconnect clears the flag.
+- Test: device check after the next build: Reload in the dev build → band reconnects by itself.
+
+Note 2026-12-27: the owner's error log had one entry, `ReferenceError: Property 'GOALS' doesn't exist` (08:43, Fast Refresh): the Today screen was reloaded while the goals change was half saved (import changed, the `useGoals()` line added a few seconds later). Not in the current code; safe to clear.
+

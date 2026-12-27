@@ -98,4 +98,6 @@ Newest last. Never delete an entry: add a new one that replaces it and mark the 
 | D-092 | 2026-12-27 | Quiet hours silence Messages, Mail and Other (dropped, not shown later); calls still ring | Important calls still reach the owner at night | Owner (Claude recommended) | Final |
 | D-093 | 2026-12-27 | Quiet hours start off, with 23:00–07:00 pre-filled | Nothing changes until the owner switches it on | Owner (Claude recommended) | Final |
 | D-094 | 2026-12-27 | Alert switches (Calls, Messages, Mail, Other) and quiet hours go in Settings → Alerts on the band | Next to the existing alert switches | Owner (Claude recommended) | Final |
+| D-095 | 2026-12-27 | Today shows a small band status pill at the top (connected + battery, or "not connected, tap to reconnect") | The owner shouldn't need the Band tab to see the connection | Owner (Claude recommended) | Final |
+| D-096 | 2026-12-27 | Swift fixes BUG-010 (call during a call) and BUG-011 (reload reconnect) wait for the final build | Keeps D-076; workaround: swipe the app away and reopen after a Reload | Owner (Claude recommended) | Final |
 

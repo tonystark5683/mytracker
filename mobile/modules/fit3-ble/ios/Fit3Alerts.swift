@@ -7,14 +7,17 @@ import Foundation
 /// and KeepAlive. iOS doesn't tell apps who is calling; the observer only fires while the app runs.
 final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
   private let observer = CXCallObserver()
-  private var ringing: UUID?
-  private var answered: Set<UUID> = []
+  /// Every incoming call iOS reports, and whether it was answered. Several can exist at once
+  /// (BUG-010: a call during a WhatsApp call was ignored because only one call was tracked).
+  private var incoming: [UUID: Bool] = [:]
+  /// The call the band is showing: the newest ringing one. Only its answer/end reaches the band.
+  private var bandCall: UUID?
   private let emit: (String) -> Void
-  /// Turning alerts on or off forgets any half-seen call, so a stale "ringing" can't block later calls.
+  /// Turning alerts on or off forgets any half-seen call, so a stale call can't block later ones.
   var enabled = false {
     didSet {
-      ringing = nil
-      answered = []
+      incoming = [:]
+      bandCall = nil
     }
   }
 
@@ -24,23 +27,29 @@ final class Fit3CallMonitor: NSObject, CXCallObserverDelegate {
     observer.setDelegate(self, queue: DispatchQueue.main)
   }
 
-  /// Always tracks the call (BUG-007); only telling JavaScript depends on `enabled`.
+  /// Always tracks calls (BUG-007); only telling JavaScript depends on `enabled`.
   func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
-    if !call.isOutgoing && !call.hasConnected && !call.hasEnded {
-      if ringing == nil {
-        ringing = call.uuid
+    if call.isOutgoing { return }
+    if !call.hasConnected && !call.hasEnded {
+      // A new incoming call rings on the band, even while another call is going on.
+      if incoming[call.uuid] == nil {
+        incoming[call.uuid] = false
+        bandCall = call.uuid
         if enabled { emit("ringing") }
       }
       return
     }
-    guard call.uuid == ringing else { return }
-    if call.hasConnected && !call.hasEnded {
-      answered.insert(call.uuid)
-      if enabled { emit("answered") }
-    } else if call.hasEnded {
-      let wasAnswered = answered.remove(call.uuid) != nil
-      ringing = nil
-      if enabled { emit(wasAnswered ? "ended" : "missed") }
+    guard let wasAnswered = incoming[call.uuid] else { return }
+    let shown = call.uuid == bandCall
+    if call.hasEnded {
+      incoming.removeValue(forKey: call.uuid)
+      if shown {
+        bandCall = nil
+        if enabled { emit(wasAnswered ? "ended" : "missed") }
+      }
+    } else if call.hasConnected && !wasAnswered {
+      incoming[call.uuid] = true
+      if shown && enabled { emit("answered") }
     }
   }
 }
