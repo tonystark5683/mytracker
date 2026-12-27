@@ -39,7 +39,7 @@ Sources: yuriyurin/Fit3-App `Fit3SettingsCodec.kt`, `Fit3ActivityGoalCodec.kt` a
 - [x] Watch face switch works from the app.
 - [x] Changing goals in the app changes the band's step and active-minute goals.
 - [x] Find my band rings until stopped from the band or the app.
-- [ ] Alert switches (Calls, Messages, Mail, Other) and quiet hours block alerts as set.
+- [x] Alert switches (Calls, Messages, Mail, Other) and quiet hours block alerts as set (Messages + quiet hours verified 2026-12-27).
 - [ ] Design and animation pass done on every screen, dark and light, Reduce Motion checked.
 - [ ] A day's battery use read and acceptable to the owner.
 - [ ] Sleep check (D-054) and call test (D-069) done on the band. Call test passed (D-085); sleep check still open.
@@ -75,6 +75,13 @@ Later (not this cycle): heart-rate frequency and high-HR alert from an Android c
 
 - 2026-12-27 08:35: **Settings test run 2: 14 OK, 0 BAD, everything put back.** Read back via read-all works for brightness, always-on, raise/touch to wake, auto brightness (level put back after), timeout, vibration, wrist, button; faces list + switch; goals accepted; find my band rang. Owner saw: brightness changed; **always-on stored as on but the screen didn't stay on** (test waited 5 s, timeout is 7 s: check again from the Band tab); **sleep and theatre mode did not turn on** (response-type message ignored by this band). Owner confirmed the band showed the real call during run 1: **call test D-069 passed**.
 
+- 2026-12-27: Committed and pushed tasks 0–4 (`1426ff8`). Owner: drop sleep/theatre (D-086), own Band settings page (D-087), layout as proposed (D-088), goals editable in Settings (D-089), last values greyed out when disconnected (D-090), vibration Normal/Strong, double press hidden (D-091).
+- 2026-12-27: Task 5 in code: `band-settings.tsx` page, `Stepper` component, editable Daily goals (`health/goals.ts`: `GoalsProvider`, `useGoals`, settings keys `goals.*`); goals sent to the band 1.5 s after the last change and on connection if the band doesn't have them (`goals.bandSent`); band settings and faces remembered (`band.settings`, `band.faces`). Today and Steps use the editable goals. iOS bundle builds.
+- 2026-12-27: After a Reload the band showed "not connected" and didn't appear in Scan; tapping it in iOS Settings → Bluetooth says "Connection Unsuccessful" (expected: only the app can connect). Swiping the app away and reopening reconnected it (later BUG-011).
+- 2026-12-27: **Band settings page verified on the iPhone by the owner:** brightness, watch face switch, **always-on display** (stays on after lowering the wrist), Daily goals change updated the band. Tasks 5 and 6 done. Committed `469f2de`.
+- 2026-12-27: Task 7: `band/alert-filter.ts` (Messages/Mail/Other switches, quiet hours across midnight, calls still ring; D-092 to D-094), Shortcuts requests filtered in `band-link`, switches + From/Until in Settings → Alerts on the band. **Owner verified: Messages switch and quiet hours work.** Caller name can't be shown (iOS never tells apps). Error log entry = Fast Refresh mid-edit (bug-log note). BUG-010 (call during a WhatsApp call) and BUG-011 (stale link after a dev reload) fixed in Swift, ship with the final build (D-096). Today status pill decided (D-095). Committed `f2c2753`. 142 tests.
+
+## Test results
 
 - Unit tests:
 - Device checks (iPhone XR + band), with what was seen:
@@ -83,10 +90,10 @@ Later (not this cycle): heart-rate frequency and high-HR alert from an Android c
 ## Docs updated
 
 - [x] Feature docs (band-settings, notifications: plan)
-- [ ] Screen docs
+- [x] Screen docs (band, settings)
 - [x] progress.md
 - [x] decisions.md
-- [ ] bug-log.md
+- [x] bug-log.md (BUG-009 to BUG-011)
 
 ## Follow-ups for next cycle
 
